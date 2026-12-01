@@ -3,6 +3,9 @@ mod commands;
 use tauri_specta::{Builder, collect_commands};
 
 /// Where the generated TypeScript bindings live (relative to this crate).
+// Export runs only in desktop debug builds and tests; release and mobile
+// builds don't compile it (otherwise it would be dead code there).
+#[cfg(any(test, all(debug_assertions, desktop)))]
 const BINDINGS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/bindings.gen.ts");
 
 /// The single list of commands (and, later, events and extra types) the
@@ -13,6 +16,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
 }
 
 /// Writes `src/bindings.gen.ts` from [`specta_builder`].
+#[cfg(any(test, all(debug_assertions, desktop)))]
 fn export_bindings(builder: &Builder<tauri::Wry>) {
     builder
         .export(specta_typescript::Typescript::default(), BINDINGS_PATH)
