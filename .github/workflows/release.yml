@@ -104,7 +104,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # The action's default package list still names the removed `tools`
+      # package, which makes sdkmanager fail; install platform-tools only.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install NDK
         run: |
           sdkmanager --install "ndk;${NDK_VERSION}"
