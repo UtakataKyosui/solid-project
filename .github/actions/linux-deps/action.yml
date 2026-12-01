@@ -1,0 +1,11 @@
+name: Linux system dependencies
+description: WebKitGTK & co. for building Tauri on Linux, cached between runs
+runs:
+  using: composite
+  steps:
+    # Restores the .deb files instead of downloading them from the Ubuntu
+    # mirrors on every run.
+    - uses: awalsh128/cache-apt-pkgs-action@v1
+      with:
+        packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+        version: "1"

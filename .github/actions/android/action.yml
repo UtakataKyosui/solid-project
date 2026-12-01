@@ -1,0 +1,28 @@
+name: Android toolchain
+description: JDK 17, Android SDK + NDK and a Gradle cache for `tauri android`
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    # The action's default package list still names the removed `tools`
+    # package, which makes sdkmanager fail; install platform-tools only.
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+    # The runner image ships an NDK; use it rather than downloading ~1 GB.
+    - name: Locate NDK
+      shell: bash
+      run: |
+        if [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+        else
+          sdkmanager --install "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
+        fi
+        echo "BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)" >> "$GITHUB_ENV"
+    # Caches ~/.gradle (wrapper, dependencies, build cache). Writes only from
+    # the default branch; other refs read it.
+    - uses: gradle/actions/setup-gradle@v4

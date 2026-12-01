@@ -159,4 +159,24 @@ const info = await commands.appInfo(); // typed AppInfo
 
 `src/components/NativeInfo.tsx` shows the pattern; it renders only inside the Tauri webview (`isTauri()`), so the web build is unaffected.
 
+## CI/CD (GitHub Actions)
+
+- **`.github/workflows/ci.yml`** (pushes to `main`, pull requests): web check/test/build (SSR and static), Rust fmt/clippy/test plus a stale-bindings check for `src/bindings.gen.ts`, then desktop bundles for Linux, Windows and macOS (Apple Silicon + Intel), an unsigned Android APK (arm64) and an iOS compile check. Bundles are uploaded as workflow artifacts.
+  - Jobs run only when their inputs changed (`dorny/paths-filter`): frontend files → web; `src-tauri/` or the bindings → Rust; `src-tauri/`, `package.json`, the lockfile or `vite.config.ts` → native builds; edits to the CI workflow or its actions → everything. Docs-only changes run nothing. `workflow_dispatch` runs everything.
+  - Require the single **`CI result`** check in branch protection: it passes when every job that ran passed, so skipped jobs don't block merging.
+  - Caches: pnpm store (`setup-node`), Rust `target/` per platform (`rust-cache`), Gradle, and the Linux apt packages. Only `main` saves caches; PRs and release tags restore them.
+- **`.github/workflows/release.yml`** (tag `v*`, e.g. `v0.1.0`, matching `version` in `src-tauri/tauri.conf.json`): creates a draft GitHub Release and attaches the desktop installers, the Android APK/AAB and (when signing is configured) the iOS IPA. Review the draft, then publish it.
+
+Release configuration (Settings → Secrets and variables → Actions):
+
+| Name                                                                     | Kind     | Purpose                                                                             |
+| ------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------- |
+| `VITE_SERVER_URL`                                                        | variable | Deployed server the apps call (see the Tauri section above)                         |
+| `ANDROID_KEYSTORE_BASE64`                                                | secret   | `base64` of the release keystore (`.jks`); without it unsigned APK/AAB are attached |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets  | Keystore password, key alias, key password                                          |
+| `APPLE_DEVELOPMENT_TEAM`                                                 | secret   | Apple team ID; the iOS job is skipped without it                                    |
+| `IOS_CERTIFICATE`, `IOS_CERTIFICATE_PASSWORD`, `IOS_MOBILE_PROVISION`    | secrets  | base64 `.p12` distribution certificate, its password, base64 provisioning profile   |
+
+Desktop code signing (macOS notarization, Windows Authenticode) is not configured yet; see [Tauri's distribution guides](https://v2.tauri.app/distribute/) to add it to the `tauri-action` step.
+
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
