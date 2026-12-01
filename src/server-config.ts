@@ -16,13 +16,34 @@
 // in-flight fetch and ships the dehydrated cache. The payload IS a
 // dehydrated QueryClient, which the client provider consumes with
 // TanStack's own `hydrate`.
-import { registerFlightDataSource } from "@solidjs/web/server-functions/server";
+import {
+  configureServerFunctionsServer,
+  registerFlightDataSource,
+} from "@solidjs/web/server-functions/server";
 import { FLIGHT_DATA_SOURCE, dehydrateSettled } from "@tanstack/solid-query";
 import { loadFlightTarget } from "@tanstack/solid-router/ssr/server";
 
 import { planFlightCollection, runFlightRecipes, setFlightGate } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
+import { env } from "virtual:solid-env/server";
+
+// Cross-origin callers: the Tauri builds load a static bundle from their own
+// origin (tauri://localhost, http://tauri.localhost) and call this server by
+// absolute URL (VITE_SERVER_URL on the client). Listing an origin opts it in;
+// the handler then answers CORS for it. Same-origin web traffic is admitted
+// as before. Credentials stay off: cookies don't travel cross-site by default.
+const allowedOrigins = env.ALLOWED_ORIGINS.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+if (allowedOrigins.length > 0) {
+  configureServerFunctionsServer({
+    csrf: {
+      origin: (origin, request) =>
+        origin === new URL(request.url).origin || allowedOrigins.includes(origin),
+    },
+  });
+}
 
 registerFlightDataSource(FLIGHT_DATA_SOURCE, (event, outcome) => {
   // A fresh cache and router per collection: the flight load runs the

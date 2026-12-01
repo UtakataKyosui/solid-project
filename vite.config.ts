@@ -6,7 +6,25 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import solid from "@solidjs/vite-plugin";
 
+// The Tauri CLI sets TAURI_ENV_* variables for `beforeDevCommand` /
+// `beforeBuildCommand` (see src-tauri/tauri.conf.json). A Tauri webview loads
+// a static bundle (there is no Node server inside the app), so those builds
+// flip the plugin to client start mode: `dist/client` becomes a static SPA
+// with a prerendered `index.html` shell — same App, same Document.
+const isTauri = !!process.env.TAURI_ENV_PLATFORM;
+
+// Client start mode prerenders the shell through the built server handler,
+// which validates server env at boot. Only `dist/client` ships inside the
+// Tauri app (`frontendDist`), so a placeholder is enough for that one
+// prerender; it never signs anything a client sees. A real deployment of the
+// server still sets its own SESSION_SECRET.
+if (isTauri && !process.env.SESSION_SECRET) {
+  process.env.SESSION_SECRET = "tauri-shell-prerender-placeholder-not-a-secret";
+}
+
 export default defineConfig({
+  // Keep Rust/Tauri CLI output visible in the shared terminal.
+  clearScreen: isTauri ? false : undefined,
   resolve: { tsconfigPaths: true },
   staged: {
     "*": "vp check --fix",
@@ -44,7 +62,8 @@ export default defineConfig({
       },
       // Set to false for a static shell + API server: pages render on the
       // client while server functions, sessions, and API routes keep working.
-      ssr: true,
+      // Tauri builds are client-rendered (see `isTauri` above).
+      ssr: !isTauri,
       // Dev-only: capture control at /__solid/diagnostics (see AGENTS.md).
       diagnostics: true,
       // The serverSetup module runs in the handler graph before any dispatch:
@@ -62,6 +81,12 @@ export default defineConfig({
   ]),
   server: {
     port: 3000,
+    // Tauri's `devUrl` points at this exact port: fail instead of drifting.
+    strictPort: isTauri,
+    watch: {
+      // Rust sources and build output are watched by the Tauri CLI itself.
+      ignored: ["**/src-tauri/**"],
+    },
   },
   test: {
     globals: false,

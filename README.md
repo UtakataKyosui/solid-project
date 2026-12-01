@@ -104,4 +104,22 @@ The default `{ fetch(request) }` export follows the Fetchable convention used by
 
 The server posture is identical to `fullstack` — same build layout (`dist/client` + `dist/server`), same handler export, same boot-time env contract — so the platform recipes in [`fullstack`'s README](../fullstack/README.md#deployment) (Node, Nitro, Cloudflare Workers, Netlify) apply here verbatim (keep `setup` in the `start` block; the non-Node recipes drop `node`).
 
+## Desktop app (Tauri v2)
+
+`src-tauri/` packages the same app as a native desktop app with [Tauri v2](https://v2.tauri.app).
+
+```sh
+pnpm tauri:dev     # Vite dev server + native window (hot reload)
+pnpm tauri:build   # release build + installers in src-tauri/target/release/bundle
+```
+
+Prerequisites: Rust (stable) and the [platform dependencies](https://v2.tauri.app/start/prerequisites/) (WebView2 on Windows, Xcode CLT on macOS, `libwebkit2gtk-4.1-dev` & co. on Linux).
+
+How it fits the Solid setup:
+
+- The Tauri CLI sets `TAURI_ENV_*` for `beforeDevCommand` / `beforeBuildCommand`. `vite.config.ts` reads it and switches the plugin to **client start mode** (`ssr: false`): `dist/client` becomes a static SPA with a prerendered `index.html`, which is the app's `frontendDist`. Plain `pnpm build` is unchanged (streaming SSR).
+- `tauri dev` loads `http://localhost:3000`, so server functions and `/api` keep working same-origin during development.
+- A packaged app has no Node server inside. Deploy the server as usual and build the app with `VITE_SERVER_URL=https://your-server.example` so server-function calls go there; on that server set `ALLOWED_ORIGINS=tauri://localhost,http://tauri.localhost` to admit the webview origins (CORS). The session cookie is `SameSite=Lax` and is not sent cross-site — authenticate a packaged client with a bearer token through `prepareRequest` if it needs a session.
+- The client-mode shell prerender boots the server handler once, so a Tauri build fills in a placeholder `SESSION_SECRET` when none is set. Only `dist/client` ships in the app.
+
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)

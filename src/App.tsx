@@ -2,6 +2,7 @@ import { isServer } from "@solidjs/web";
 import * as serverFunctions from "@solidjs/web/server-functions";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { RouterProvider } from "@tanstack/solid-router";
+import { env } from "virtual:solid-env/client";
 
 import { flightReporter } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
@@ -21,8 +22,16 @@ const queryClient = createQueryClient();
 // the client already holds. Client-only — this module also evaluates on the
 // server (the graph is shared with setup.tsx), where there is no transport to
 // configure. The namespace import keeps the unused binding unchecked there.
+//
+// A static build served from elsewhere — the Tauri app, whose webview origin
+// is tauri://localhost — targets the deployed server by absolute URL
+// (VITE_SERVER_URL); that server must list the webview origin in its
+// ALLOWED_ORIGINS (see src/server-config.ts).
 if (!isServer) {
   serverFunctions.configureServerFunctionsClient({
+    ...(env.VITE_SERVER_URL && {
+      endpoint: new URL("/_server", env.VITE_SERVER_URL).href,
+    }),
     prepareRequest: flightReporter(queryClient),
   });
 }
