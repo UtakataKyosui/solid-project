@@ -12,6 +12,10 @@ import solid from "@solidjs/vite-plugin";
 // flip the plugin to client start mode: `dist/client` becomes a static SPA
 // with a prerendered `index.html` shell — same App, same Document.
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
+// `tauri android dev` / `tauri ios dev` on a physical device set this to the
+// machine's LAN address: the dev server and HMR socket must listen there so
+// the phone's webview can reach them.
+const tauriDevHost = process.env.TAURI_DEV_HOST;
 
 // Client start mode prerenders the shell through the built server handler,
 // which validates server env at boot. Only `dist/client` ships inside the
@@ -81,6 +85,8 @@ export default defineConfig({
   ]),
   server: {
     port: 3000,
+    host: tauriDevHost || undefined,
+    hmr: tauriDevHost ? { protocol: "ws", host: tauriDevHost, port: 3001 } : undefined,
     // Tauri's `devUrl` points at this exact port: fail instead of drifting.
     strictPort: isTauri,
     watch: {

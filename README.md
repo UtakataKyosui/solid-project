@@ -122,4 +122,25 @@ How it fits the Solid setup:
 - A packaged app has no Node server inside. Deploy the server as usual and build the app with `VITE_SERVER_URL=https://your-server.example` so server-function calls go there; on that server set `ALLOWED_ORIGINS=tauri://localhost,http://tauri.localhost` to admit the webview origins (CORS). The session cookie is `SameSite=Lax` and is not sent cross-site — authenticate a packaged client with a bearer token through `prepareRequest` if it needs a session.
 - The client-mode shell prerender boots the server handler once, so a Tauri build fills in a placeholder `SESSION_SECRET` when none is set. Only `dist/client` ships in the app.
 
+## Mobile apps (Tauri v2: Android / iOS)
+
+The same `src-tauri` crate builds the Android and iOS apps: `src-tauri/src/lib.rs` exposes `run()` through `tauri::mobile_entry_point`, and the frontend is the same static SPA as the desktop build.
+
+```sh
+# one-time: generate the native projects into src-tauri/gen/{android,apple}
+pnpm tauri:android:init
+pnpm tauri:ios:init          # macOS only
+
+pnpm tauri:android:dev       # emulator or USB device (hot reload)
+pnpm tauri:ios:dev           # simulator or device
+pnpm tauri:android:build     # APK / AAB
+pnpm tauri:ios:build         # IPA (needs an Apple development team for signing)
+```
+
+Prerequisites: see [Tauri's mobile prerequisites](https://v2.tauri.app/start/prerequisites/#configure-for-mobile-targets): Android Studio + SDK + NDK (`ANDROID_HOME`, `NDK_HOME`, JDK 17+) and the Rust Android targets; for iOS, Xcode, CocoaPods and the Rust iOS targets.
+
+- On a physical device the CLI sets `TAURI_DEV_HOST` to the machine's LAN address; `vite.config.ts` then binds the dev server (port 3000) and the HMR socket (port 3001) to it.
+- Webview origins are `http://tauri.localhost` on Android and `tauri://localhost` on iOS: list both in the server's `ALLOWED_ORIGINS` when the app calls a deployed server through `VITE_SERVER_URL`.
+- Commit `src-tauri/gen/android` and `src-tauri/gen/apple` once generated if you customize them (signing, permissions, icons). CI generates them on the fly while they are absent.
+
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)

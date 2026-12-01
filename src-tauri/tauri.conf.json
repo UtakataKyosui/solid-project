@@ -36,7 +36,11 @@
       "icons/icon.ico"
     ],
     "android": {
+      "minSdkVersion": 24,
       "debugApplicationIdSuffix": ".debug"
+    },
+    "iOS": {
+      "minimumSystemVersion": "14.0"
     }
   }
 }
