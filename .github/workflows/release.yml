@@ -1,0 +1,203 @@
+name: Release
+
+# Push a tag like `v0.1.0` (keep it in sync with `version` in
+# src-tauri/tauri.conf.json) to build every platform and collect the
+# installers in a draft GitHub Release. Review the draft, then publish it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v0.1.0
+        required: true
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # Baked into the static bundle: the deployed server the apps call (see
+  # README). Set it as a repository variable; empty = same origin.
+  VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+
+jobs:
+  create-release:
+    name: Create draft release
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "Solid App $TAG" --generate-notes --verify-tag
+          fi
+          echo "id=$(gh release view "$TAG" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+          - name: Windows
+            os: windows-latest
+            args: ""
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.args }}
+      # Builds the installers (deb/rpm/AppImage, msi/nsis, dmg/app) and
+      # uploads them to the draft release.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release-id }}
+          args: ${{ matrix.args }}
+
+  android:
+    name: Android
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: |
+          sdkmanager --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)" >> "$GITHUB_ENV"
+        env:
+          NDK_VERSION: 27.0.12077973
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Generate Android project (when not committed)
+        run: |
+          if [ ! -d src-tauri/gen/android ]; then pnpm tauri android init --ci; fi
+      - name: Build APK and AAB
+        run: pnpm tauri android build --apk --aab --ci
+      # Signing happens after the build so the generated Gradle project needs
+      # no edits. Without the keystore secrets the unsigned outputs are
+      # attached instead (sideload them only after signing yourself).
+      - name: Sign and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          outputs=src-tauri/gen/android/app/build/outputs
+          apk=$(find "$outputs/apk" -name '*-release-unsigned.apk' | head -1)
+          aab=$(find "$outputs/bundle" -name '*-release.aab' | head -1)
+          mkdir -p dist-android
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            "$BUILD_TOOLS/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$RUNNER_TEMP/release.jks" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "dist-android/solid-app-$TAG.apk" "$RUNNER_TEMP/aligned.apk"
+            cp "$aab" "dist-android/solid-app-$TAG.aab"
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore "$RUNNER_TEMP/release.jks" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -keypass:env ANDROID_KEY_PASSWORD \
+              "dist-android/solid-app-$TAG.aab" "$ANDROID_KEY_ALIAS"
+            rm -f "$RUNNER_TEMP/release.jks"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; attaching unsigned Android builds."
+            cp "$apk" "dist-android/solid-app-$TAG-unsigned.apk"
+            cp "$aab" "dist-android/solid-app-$TAG-unsigned.aab"
+          fi
+          gh release upload "$TAG" dist-android/* --clobber
+
+  ios:
+    name: iOS
+    needs: create-release
+    runs-on: macos-latest
+    env:
+      # Read by `tauri ios init/build` for automatic signing in CI.
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+      IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+    steps:
+      - name: Skip without signing secrets
+        if: env.APPLE_DEVELOPMENT_TEAM == '' || env.IOS_CERTIFICATE == ''
+        run: echo "::warning::iOS signing secrets are not set; skipping the IPA build."
+      - uses: actions/checkout@v5
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        with:
+          ref: ${{ env.TAG }}
+      - uses: ./.github/actions/setup
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        with:
+          targets: aarch64-apple-ios
+      - name: Generate iOS project (when not committed)
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        run: |
+          if [ ! -d src-tauri/gen/apple ]; then pnpm tauri ios init --ci; fi
+      - name: Build IPA
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        run: pnpm tauri ios build --export-method app-store-connect --ci
+      - name: Upload IPA
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          cp "$ipa" "solid-app-$TAG.ipa"
+          gh release upload "$TAG" "solid-app-$TAG.ipa" --clobber

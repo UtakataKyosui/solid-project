@@ -1,0 +1,184 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Boot-time env validation of the SSR build only; never deployed.
+  SESSION_SECRET: ci-only-session-secret-not-used-anywhere
+
+jobs:
+  web:
+    name: Web (check / test / build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vp check
+      - run: pnpm test
+      - name: Build (SSR)
+        run: pnpm build
+      - name: Build (static, as Tauri does)
+        run: pnpm build
+        env:
+          TAURI_ENV_PLATFORM: linux
+
+  rust:
+    name: Rust (fmt / clippy / test / bindings)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      # tauri::generate_context! embeds frontendDist at compile time.
+      - name: Build frontend
+        run: pnpm build
+        env:
+          TAURI_ENV_PLATFORM: linux
+      - run: cargo fmt --all --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: src-tauri
+      - name: cargo test (also regenerates src/bindings.gen.ts)
+        run: cargo test --locked
+        working-directory: src-tauri
+      - name: Check tauri-specta bindings are up to date
+        run: |
+          pnpm exec vp fmt src/bindings.gen.ts
+          git diff --exit-code -- src/bindings.gen.ts || {
+            echo "::error file=src/bindings.gen.ts::Bindings are stale. Run 'cargo test' in src-tauri (or 'pnpm tauri:dev') and commit src/bindings.gen.ts."
+            exit 1
+          }
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: [web, rust]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+          - name: Windows
+            os: windows-latest
+            args: ""
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.args }}
+      # Without a tag/release id, tauri-action only builds the bundles.
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          args: ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}-${{ strategy.job-index }}
+          path: |
+            src-tauri/target/release/bundle/
+            src-tauri/target/*/release/bundle/
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android
+    needs: [web, rust]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: |
+          sdkmanager --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+        env:
+          NDK_VERSION: 27.0.12077973
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Generate Android project (when not committed)
+        run: |
+          if [ ! -d src-tauri/gen/android ]; then pnpm tauri android init --ci; fi
+      - name: Build APK
+        run: pnpm tauri android build --apk --ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-unsigned
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    name: iOS (compile check)
+    needs: [web, rust]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      # A signed IPA needs an Apple development team (see release.yml); on
+      # PRs, check the Xcode project generates and the Rust library compiles
+      # for the device and simulator targets.
+      - name: Generate iOS project (when not committed)
+        run: |
+          if [ ! -d src-tauri/gen/apple ]; then pnpm tauri ios init --ci; fi
+      - name: Build frontend
+        run: pnpm build
+        env:
+          TAURI_ENV_PLATFORM: ios
+      - name: Compile Rust library for iOS
+        working-directory: src-tauri
+        run: |
+          cargo build --lib --locked --target aarch64-apple-ios
+          cargo build --lib --locked --target aarch64-apple-ios-sim
