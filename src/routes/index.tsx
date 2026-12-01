@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 
 import Counter from "../components/Counter";
+import NativeInfo from "../components/NativeInfo";
 import { currentUserQuery, prefetch, usersQuery } from "../lib/queries";
 import { login, logout } from "../lib/users";
 import logo from "../logo.svg";
@@ -43,6 +44,7 @@ function Home() {
       <img src={logo} class="logo" alt="Solid logo" />
       <h1>Hello Solid!</h1>
       <Counter />
+      <NativeInfo />
       <p>
         Edit <code>src/routes/index.tsx</code> and save to reload.
       </p>

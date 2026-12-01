@@ -143,4 +143,20 @@ Prerequisites: see [Tauri's mobile prerequisites](https://v2.tauri.app/start/pre
 - Webview origins are `http://tauri.localhost` on Android and `tauri://localhost` on iOS: list both in the server's `ALLOWED_ORIGINS` when the app calls a deployed server through `VITE_SERVER_URL`.
 - Commit `src-tauri/gen/android` and `src-tauri/gen/apple` once generated if you customize them (signing, permissions, icons). CI generates them on the fly while they are absent.
 
+## Typed Tauri commands (tauri-specta v2)
+
+Rust commands reach the frontend through [tauri-specta](https://github.com/specta-rs/tauri-specta) v2 (prerelease, pinned with `=` in `src-tauri/Cargo.toml`):
+
+1. Write the command in `src-tauri/src/commands.rs` with `#[tauri::command]` **and** `#[specta::specta]`; types it returns or takes derive `specta::Type`.
+2. Register it in `specta_builder()` (`src-tauri/src/lib.rs`), the single list both the IPC handler and the exporter read.
+3. `src/bindings.gen.ts` is regenerated on every desktop `pnpm tauri:dev` run and by `cargo test` (the `export_bindings` test). Commit it; CI fails when it is stale.
+
+```ts
+import { commands } from "./bindings.gen";
+
+const info = await commands.appInfo(); // typed AppInfo
+```
+
+`src/components/NativeInfo.tsx` shows the pattern; it renders only inside the Tauri webview (`isTauri()`), so the web build is unaffected.
+
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
