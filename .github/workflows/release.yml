@@ -30,6 +30,7 @@ jobs:
   create-release:
     name: Create draft release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       release-id: ${{ steps.release.outputs.id }}
     steps:
@@ -54,34 +55,34 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-22.04
-            args: ""
+            target: x86_64-unknown-linux-gnu
           - name: Windows
             os: windows-latest
-            args: ""
+            target: x86_64-pc-windows-msvc
           - name: macOS (Apple Silicon)
             os: macos-latest
-            args: --target aarch64-apple-darwin
+            target: aarch64-apple-darwin
           - name: macOS (Intel)
             os: macos-latest
-            args: --target x86_64-apple-darwin
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-deps
       - uses: ./.github/actions/setup
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.target }}
+      # Restores the cache CI saved on main (same shared-key); never writes.
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: ${{ matrix.args }}
+          shared-key: desktop-${{ matrix.target }}
+          save-if: false
       # Builds the installers (deb/rpm/AppImage, msi/nsis, dmg/app) and
       # uploads them to the draft release.
       - uses: tauri-apps/tauri-action@v0
@@ -89,39 +90,27 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           releaseId: ${{ needs.create-release.outputs.release-id }}
-          args: ${{ matrix.args }}
+          args: --target ${{ matrix.target }}
 
   android:
     name: Android
     needs: create-release
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
       - uses: ./.github/actions/setup
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      # The action's default package list still names the removed `tools`
-      # package, which makes sdkmanager fail; install platform-tools only.
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install NDK
-        run: |
-          sdkmanager --install "ndk;${NDK_VERSION}"
-          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)" >> "$GITHUB_ENV"
-        env:
-          NDK_VERSION: 27.0.12077973
+      - uses: ./.github/actions/android
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          shared-key: android
+          save-if: false
       - name: Generate Android project (when not committed)
         run: |
           if [ ! -d src-tauri/gen/android ]; then pnpm tauri android init --ci; fi
@@ -170,6 +159,7 @@ jobs:
     name: iOS
     needs: create-release
     runs-on: macos-latest
+    timeout-minutes: 60
     env:
       # Read by `tauri ios init/build` for automatic signing in CI.
       APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
@@ -190,6 +180,12 @@ jobs:
         if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
         with:
           targets: aarch64-apple-ios
+      - uses: swatinem/rust-cache@v2
+        if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
+        with:
+          workspaces: src-tauri -> target
+          shared-key: ios
+          save-if: false
       - name: Generate iOS project (when not committed)
         if: env.APPLE_DEVELOPMENT_TEAM != '' && env.IOS_CERTIFICATE != ''
         run: |

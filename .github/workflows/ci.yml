@@ -6,22 +6,77 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push to a PR supersedes its running checks; runs on main always finish
+# (they are the ones that save caches).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+  pull-requests: read # paths-filter lists the PR's changed files
 
 env:
   CARGO_TERM_COLOR: always
   # Boot-time env validation of the SSR build only; never deployed.
   SESSION_SECRET: ci-only-session-secret-not-used-anywhere
+  # Only main writes caches; PRs and tags restore main's (repository cache
+  # space is limited and PR-scoped caches are not shared between branches).
+  SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
 jobs:
+  # Decides which jobs below have anything to check. Docs-only changes run
+  # nothing but this job and `ci-ok`.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.ci == 'true' || github.event_name == 'workflow_dispatch' }}
+      rust: ${{ steps.filter.outputs.rust == 'true' || steps.filter.outputs.ci == 'true' || github.event_name == 'workflow_dispatch' }}
+      app: ${{ steps.filter.outputs.app == 'true' || steps.filter.outputs.ci == 'true' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            # Frontend sources, tooling and dependencies.
+            web:
+              - 'src/**'
+              - 'public/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '*.config.ts'
+              - 'tsconfig.json'
+              - 'env.ts'
+              - '*.d.ts'
+              - 'vitest-*.ts'
+              - 'components.json'
+            # The Rust crate, and the bindings it must keep in sync.
+            rust:
+              - 'src-tauri/**'
+              - 'src/bindings.gen.ts'
+            # What decides how the native apps build: the crate, the Tauri
+            # CLI/API versions and the Vite config Tauri builds with.
+            # Plain frontend changes are covered by `web` (incl. the static
+            # Tauri build) and don't rebuild every native bundle.
+            app:
+              - 'src-tauri/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'vite.config.ts'
+            ci:
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+
   web:
     name: Web (check / test / build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -36,13 +91,13 @@ jobs:
 
   rust:
     name: Rust (fmt / clippy / test / bindings)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: ./.github/actions/linux-deps
       - uses: ./.github/actions/setup
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -50,6 +105,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          shared-key: rust-check
+          save-if: ${{ env.SAVE_CACHE }}
       # tauri::generate_context! embeds frontendDist at compile time.
       - name: Build frontend
         run: pnpm build
@@ -72,85 +129,74 @@ jobs:
 
   desktop:
     name: Desktop (${{ matrix.name }})
-    needs: [web, rust]
+    needs: [changes, rust]
+    if: needs.changes.outputs.app == 'true' && !failure() && !cancelled()
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Linux
             os: ubuntu-22.04
-            args: ""
+            target: x86_64-unknown-linux-gnu
           - name: Windows
             os: windows-latest
-            args: ""
+            target: x86_64-pc-windows-msvc
           - name: macOS (Apple Silicon)
             os: macos-latest
-            args: --target aarch64-apple-darwin
+            target: aarch64-apple-darwin
           - name: macOS (Intel)
             os: macos-latest
-            args: --target x86_64-apple-darwin
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-deps
       - uses: ./.github/actions/setup
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.target }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: ${{ matrix.args }}
+          shared-key: desktop-${{ matrix.target }}
+          save-if: ${{ env.SAVE_CACHE }}
       # Without a tag/release id, tauri-action only builds the bundles.
       - uses: tauri-apps/tauri-action@v0
         with:
-          args: ${{ matrix.args }}
+          args: --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ runner.os }}-${{ strategy.job-index }}
-          path: |
-            src-tauri/target/release/bundle/
-            src-tauri/target/*/release/bundle/
+          name: desktop-${{ matrix.target }}
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/
           if-no-files-found: error
           retention-days: 7
 
   android:
     name: Android
-    needs: [web, rust]
+    needs: [changes, rust]
+    if: needs.changes.outputs.app == 'true' && !failure() && !cancelled()
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      # The action's default package list still names the removed `tools`
-      # package, which makes sdkmanager fail; install platform-tools only.
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install NDK
-        run: |
-          sdkmanager --install "ndk;${NDK_VERSION}"
-          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-        env:
-          NDK_VERSION: 27.0.12077973
+      - uses: ./.github/actions/android
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          shared-key: android
+          save-if: ${{ env.SAVE_CACHE }}
       - name: Generate Android project (when not committed)
         run: |
           if [ ! -d src-tauri/gen/android ]; then pnpm tauri android init --ci; fi
-      - name: Build APK
-        run: pnpm tauri android build --apk --ci
+      # PRs check one ABI (the one phones run); release.yml builds all four.
+      - name: Build APK (arm64)
+        run: pnpm tauri android build --apk --target aarch64 --ci
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk-unsigned
@@ -160,20 +206,24 @@ jobs:
 
   ios:
     name: iOS (compile check)
-    needs: [web, rust]
+    needs: [changes, rust]
+    if: needs.changes.outputs.app == 'true' && !failure() && !cancelled()
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: aarch64-apple-ios
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          shared-key: ios
+          save-if: ${{ env.SAVE_CACHE }}
       # A signed IPA needs an Apple development team (see release.yml); on
       # PRs, check the Xcode project generates and the Rust library compiles
-      # for the device and simulator targets.
+      # for devices.
       - name: Generate iOS project (when not committed)
         run: |
           if [ ! -d src-tauri/gen/apple ]; then pnpm tauri ios init --ci; fi
@@ -183,6 +233,20 @@ jobs:
           TAURI_ENV_PLATFORM: ios
       - name: Compile Rust library for iOS
         working-directory: src-tauri
+        run: cargo build --lib --locked --target aarch64-apple-ios
+
+  # One stable check to require in branch protection: green when every job
+  # that had something to do passed (skipped jobs count as passed).
+  ci-ok:
+    name: CI result
+    needs: [changes, web, rust, desktop, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: |
-          cargo build --lib --locked --target aarch64-apple-ios
-          cargo build --lib --locked --target aarch64-apple-ios-sim
+          echo "::error::A required CI job failed or was cancelled."
+          exit 1
+      - run: echo "All required jobs passed or were not needed."
