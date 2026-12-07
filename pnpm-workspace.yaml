@@ -17,6 +17,10 @@ minimumReleaseAgeExclude:
   - "@tanstack/solid-router@2.0.0-rc.11"
   - "@tanstack/solid-query@6.0.0-rc.6"
   - filesystem-routing
+  - "@utakatakyosui/btsu@0.4.0"
+  - "@utakatakyosui/huku@0.3.0"
+  - "@utakatakyosui/kurashi@0.4.0"
+  - "@utakatakyosui/utils-core@0.3.0"
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.0.0
   vite-plus: 1.0.0
