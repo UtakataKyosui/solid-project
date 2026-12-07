@@ -18,7 +18,7 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 // the phone's webview can reach them.
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 // Void targets Cloudflare Workers. The Tauri shell and the unit tests run
-// without it, and the Workers-only modules `void/env`, `void/db` and `void/ai` fall back
+// without it, and the Workers-only modules `void/env` and `void/db` fall back
 // to the stubs below.
 const useVoid = !isTauri && !process.env.VITEST;
 
@@ -42,10 +42,6 @@ export default defineConfig({
           {
             find: /^void\/env$/,
             replacement: fileURLToPath(new URL("./void-env-stub.ts", import.meta.url)),
-          },
-          {
-            find: /^void\/ai$/,
-            replacement: fileURLToPath(new URL("./void-ai-stub.ts", import.meta.url)),
           },
           {
             find: /^(void\/db|@schema)$/,

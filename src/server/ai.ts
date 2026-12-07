@@ -1,17 +1,15 @@
-// Mastra agent backed by Cloudflare Workers AI, as a server-only module. The
-// model goes through the Workers AI binding that Void exposes as `ai`
-// (`void/ai`), so no account ID or API token is needed at runtime; importing
-// `void/ai` is also what makes Void enable the binding in dev and preview.
+// Mastra agent on Cloudflare Workers AI, as a server-only module. Mastra's
+// model router calls Workers AI's OpenAI-compatible endpoint with an account
+// ID and an API token, both read through `void/env`.
 //
 // Like db.ts, every operation is an Effect: a failed model call lands in the
 // error channel as a tagged error.
 import "server-only";
 import { Agent } from "@mastra/core/agent";
 import { Effect, Schema } from "effect";
-import { ai } from "void/ai";
-import { createWorkersAI } from "workers-ai-provider";
+import { env } from "void/env";
 
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MODEL = "cloudflare-workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 /** A Workers AI call through Mastra failed. */
 export class AiError extends Schema.TaggedError<AiError>()("AiError", {
@@ -24,17 +22,26 @@ export class AiError extends Schema.TaggedError<AiError>()("AiError", {
 
 let assistant: Agent | undefined;
 
-// Built on first use rather than at module load: the binding behind `ai` is
-// only readable while a request is running.
+// Built on first use rather than at module load: Workers expose env only
+// while a request is running.
 function getAssistant() {
-  assistant ??= new Agent({
-    id: "assistant",
-    name: "Assistant",
-    instructions: "You are a helpful assistant. Answer concisely.",
-    // `ai` implements the `run` call the provider makes; its type just omits
-    // the rest of Cloudflare's `Ai` surface.
-    model: createWorkersAI({ binding: ai as never })(MODEL),
-  });
+  if (!assistant) {
+    const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+    const apiKey = env.CLOUDFLARE_API_KEY;
+    if (!accountId || !apiKey) {
+      throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_KEY must be set");
+    }
+    assistant = new Agent({
+      id: "assistant",
+      name: "Assistant",
+      instructions: "You are a helpful assistant. Answer concisely.",
+      model: {
+        id: MODEL,
+        url: `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`,
+        apiKey,
+      },
+    });
+  }
   return assistant;
 }
 

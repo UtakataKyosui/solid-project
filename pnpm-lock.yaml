@@ -197,9 +197,6 @@ importers:
 
   .:
     dependencies:
-      '@ai-sdk/provider':
-        specifier: ^4.0.40
-        version: 4.0.40
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -233,9 +230,6 @@ importers:
       '@utakatakyosui/kurashi':
         specifier: ^0.4.0
         version: 0.4.0(valibot@1.5.0(typescript@7.0.2))
-      ai:
-        specifier: ^7.1.1
-        version: 7.1.1(zod@4.6.7)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -260,9 +254,6 @@ importers:
       valibot:
         specifier: ^1.5.0
         version: 1.5.0(typescript@7.0.2)
-      workers-ai-provider:
-        specifier: ^4.0.1
-        version: 4.0.1(@ai-sdk/provider@4.0.40)(ai@7.1.1(zod@4.6.7))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -4722,25 +4713,6 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  workers-ai-provider@4.0.1:
-    resolution: {integrity: sha512-PDznmd1A6g058FGWDjQ6Io1LlV51gGQ7pze7y/rnsdxLnNgjqQf8zRHoKjJv3RPoU5cU4QT4TX7lZ2kxX2x73g==}
-    deprecated: |-
-      Deprecated. Use createAI from agents/models/ai-sdk, or
-       ai-search-provider for AI Search: https://developers.cloudflare.com/agents/models/ai-sdk/
-    peerDependencies:
-      '@ai-sdk/anthropic': ^4.0.0
-      '@ai-sdk/google': ^4.0.0
-      '@ai-sdk/openai': ^4.0.0
-      '@ai-sdk/provider': ^4.0.0
-      ai: ^7.0.0
-    peerDependenciesMeta:
-      '@ai-sdk/anthropic':
-        optional: true
-      '@ai-sdk/google':
-        optional: true
-      '@ai-sdk/openai':
-        optional: true
-
   ws@8.21.0:
     resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
     engines: {node: '>=10.0.0'}
@@ -4840,6 +4812,7 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
       '@vercel/oidc': 3.2.0
       zod: 4.6.7
+    optional: true
 
   '@ai-sdk/provider-utils@4.0.66(zod@4.6.7)':
     dependencies:
@@ -4864,6 +4837,7 @@ snapshots:
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
       zod: 4.6.7
+    optional: true
 
   '@ai-sdk/provider@2.0.5':
     dependencies:
@@ -4880,6 +4854,7 @@ snapshots:
   '@ai-sdk/provider@4.0.40':
     dependencies:
       json-schema: 0.4.0
+    optional: true
 
   '@ampproject/remapping@2.3.0':
     dependencies:
@@ -6570,7 +6545,8 @@ snapshots:
     optionalDependencies:
       valibot: 1.5.0(typescript@7.0.2)
 
-  '@vercel/oidc@3.2.0': {}
+  '@vercel/oidc@3.2.0':
+    optional: true
 
   '@vitest/browser-preview@5.0.1(@voidzero-dev/vite-plus-core@1.0.0(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))(vitest@5.0.1)':
     dependencies:
@@ -6794,6 +6770,7 @@ snapshots:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
       zod: 4.6.7
+    optional: true
 
   ansi-escapes@7.3.0:
     dependencies:
@@ -8622,11 +8599,6 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20261127.1
       '@cloudflare/workerd-linux-arm64': 1.20261127.1
       '@cloudflare/workerd-windows-64': 1.20261127.1
-
-  workers-ai-provider@4.0.1(@ai-sdk/provider@4.0.40)(ai@7.1.1(zod@4.6.7)):
-    dependencies:
-      '@ai-sdk/provider': 4.0.40
-      ai: 7.1.1(zod@4.6.7)
 
   ws@8.21.0: {}
 
