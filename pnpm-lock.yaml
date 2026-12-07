@@ -219,14 +219,14 @@ importers:
         specifier: ^2.13.0
         version: 2.13.0
       '@utakatakyosui/btsu':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0(valibot@1.5.0(typescript@7.0.2))
       '@utakatakyosui/huku':
-        specifier: ^0.2.0
-        version: 0.2.0
-      '@utakatakyosui/kurashi':
         specifier: ^0.3.0
-        version: 0.3.0
+        version: 0.3.0(valibot@1.5.0(typescript@7.0.2))
+      '@utakatakyosui/kurashi':
+        specifier: ^0.4.0
+        version: 0.4.0(valibot@1.5.0(typescript@7.0.2))
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -246,7 +246,7 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       valibot:
-        specifier: ^1.4.2
+        specifier: ^1.5.0
         version: 1.5.0(typescript@7.0.2)
     devDependencies:
       '@solidjs/diagnostics':
@@ -1549,21 +1549,41 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@utakatakyosui/btsu@0.3.0':
-    resolution: {integrity: sha512-m04Z57ujNOVu4/k68xXXaJFMDg9no9kWjUU5eq8pTfWdgoI+2lHHoEqA6jGxfbAo4lGe/wktDF8h5s1iuecWcw==}
+  '@utakatakyosui/btsu@0.4.0':
+    resolution: {integrity: sha512-a5Lvkfuqa5GwUActQ8eYpyBzBwp/DI6h4GBhv9eXelVgjYazKPARwksTvnW0daZ8uUU23triQtwAMw6OQYlhAA==}
     engines: {node: '>=22'}
+    peerDependencies:
+      valibot: ^1.5.0
+    peerDependenciesMeta:
+      valibot:
+        optional: true
 
-  '@utakatakyosui/huku@0.2.0':
-    resolution: {integrity: sha512-P4iId1oquQkEo34ehtBxYak/GEvmyddGoJQUO2WuWt6QksL16HSc3wMtL4ZYSagEiluuHCoYk7yo0nsJlE/18g==}
+  '@utakatakyosui/huku@0.3.0':
+    resolution: {integrity: sha512-XKkx5h7drpVSaabi+0FmpOxchAytxbVAwzEL30FzJkC7Q/fFNRChpH+Ae0VA+B4D+5o74ldaIDIn2Q3VkpnMgg==}
     engines: {node: '>=22'}
+    peerDependencies:
+      valibot: ^1.5.0
+    peerDependenciesMeta:
+      valibot:
+        optional: true
 
-  '@utakatakyosui/kurashi@0.3.0':
-    resolution: {integrity: sha512-a4BLM7bjENV91A5n0aXjAWvgjI+URIzrW/udtAEeMNWT8JLFTWF3qGTKyGXuwcrsJ20TrA+B+1w0mfW13gxJRQ==}
+  '@utakatakyosui/kurashi@0.4.0':
+    resolution: {integrity: sha512-K9cbChXCKwrXv0Xz5Yibr1jNxJyJipzKWaiK5DnDNPGats6BtXhRxgUp4KGLlzoRfb/5Fr7rPEdFyDiNsfZw4Q==}
     engines: {node: '>=22'}
+    peerDependencies:
+      valibot: ^1.5.0
+    peerDependenciesMeta:
+      valibot:
+        optional: true
 
-  '@utakatakyosui/utils-core@0.2.0':
-    resolution: {integrity: sha512-9jW88XV6zxQ0OOMzL04P6hAaCyY9LeaJW7sLMUTPCUwPX56NvV+oRztVqP4QsCEF2tGFyWmmH+BE0LtpbNzyPw==}
+  '@utakatakyosui/utils-core@0.3.0':
+    resolution: {integrity: sha512-pgxTEjI4DFBZ4dCgKZDi4wYKJawiLjkXye9DOL3w2Zgi90AupUr/FcTYU9am7uOEtHqUztJleEYO3HN1h5Pkjg==}
     engines: {node: '>=22'}
+    peerDependencies:
+      valibot: ^1.5.0
+    peerDependenciesMeta:
+      valibot:
+        optional: true
 
   '@vitest/browser-preview@5.0.1':
     resolution: {integrity: sha512-NagNnZD6A8ccl+pycLWX2b/e9YJtH5NuDUyiiadQjptMRuZVBAB9r9I3itdKm6exxtcl+rOTv2rWt6vu5uOm1A==}
@@ -3673,24 +3693,32 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@utakatakyosui/btsu@0.3.0':
+  '@utakatakyosui/btsu@0.4.0(valibot@1.5.0(typescript@7.0.2))':
     dependencies:
-      '@utakatakyosui/utils-core': 0.2.0
+      '@utakatakyosui/utils-core': 0.3.0(valibot@1.5.0(typescript@7.0.2))
       zod: 4.6.7
+    optionalDependencies:
+      valibot: 1.5.0(typescript@7.0.2)
 
-  '@utakatakyosui/huku@0.2.0':
+  '@utakatakyosui/huku@0.3.0(valibot@1.5.0(typescript@7.0.2))':
     dependencies:
-      '@utakatakyosui/utils-core': 0.2.0
+      '@utakatakyosui/utils-core': 0.3.0(valibot@1.5.0(typescript@7.0.2))
       zod: 4.6.7
+    optionalDependencies:
+      valibot: 1.5.0(typescript@7.0.2)
 
-  '@utakatakyosui/kurashi@0.3.0':
+  '@utakatakyosui/kurashi@0.4.0(valibot@1.5.0(typescript@7.0.2))':
     dependencies:
-      '@utakatakyosui/utils-core': 0.2.0
+      '@utakatakyosui/utils-core': 0.3.0(valibot@1.5.0(typescript@7.0.2))
       zod: 4.6.7
+    optionalDependencies:
+      valibot: 1.5.0(typescript@7.0.2)
 
-  '@utakatakyosui/utils-core@0.2.0':
+  '@utakatakyosui/utils-core@0.3.0(valibot@1.5.0(typescript@7.0.2))':
     dependencies:
       zod: 4.6.7
+    optionalDependencies:
+      valibot: 1.5.0(typescript@7.0.2)
 
   '@vitest/browser-preview@5.0.1(@voidzero-dev/vite-plus-core@1.0.0(@types/node@26.6.6)(jiti@2.7.0)(typescript@7.0.2))(vitest@5.0.1)':
     dependencies:
