@@ -44,6 +44,8 @@ jobs:
             # Frontend sources, tooling and dependencies.
             web:
               - 'src/**'
+              - 'routes/**'
+              - 'db/**'
               - 'public/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -53,6 +55,7 @@ jobs:
               - 'env.ts'
               - '*.d.ts'
               - 'vitest-*.ts'
+              - 'void-*.ts'
               - 'components.json'
             # The Rust crate, and the bindings it must keep in sync.
             rust:
