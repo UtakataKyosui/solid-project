@@ -60,6 +60,7 @@ This is the reason you see a `pnpm-lock.yaml`. That being said, any package mana
 ```bash
 $ npm install # or pnpm install or yarn install
 $ echo "SESSION_SECRET=$(openssl rand -base64 32)" > .env
+$ npx void db seed --yes # the local D1 starts empty
 ```
 
 ### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
@@ -79,7 +80,7 @@ Builds the client assets and the Cloudflare Worker (`.cloudflare/output`). Tauri
 
 ### `npm run serve`
 
-`vp preview` runs the production Worker build locally in workerd. Void does not hand local `.env` values to a production build, so server secrets are only verifiable after a deploy.
+`vp preview` runs the production Worker build locally in workerd. Server env values are not read from `.env` there: without a default in `env.ts`, `SESSION_SECRET` is unset and every request fails.
 
 ### `npm test`
 

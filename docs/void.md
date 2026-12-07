@@ -14,7 +14,10 @@ Router) is not one of them, so Void treats it as a plain Void app and
 - `routes/_solid.ts` — handlers calling `handleRequest` from
   `virtual:solid-ssr-handler`; `routes/index.ts` and `routes/[...path].ts`
   re-export them. `/` needs its own file: the catch-all does not match it, and
-  the fallback path renders outside Void's request scope.
+  the fallback path renders outside Void's request scope. The Worker runs
+  before static assets (`run_worker_first: ["/**"]`), so a production build
+  asks the `ASSETS` binding first; the dev server serves assets itself, and
+  the lookup there renders pages outside Void's env scope.
 - `env.ts` — Void's flat `defineEnv` schema (`void/env`). The Solid plugin's
   typed env is off (`env: false`), and `.env.example` is gone (Void reads one
   `.env`).
@@ -37,8 +40,15 @@ Router) is not one of them, so Void treats it as a plain Void app and
   "Worker var SESSION_SECRET conflicts with a Cloudflare binding" when a
   required server key also has a local value. `session.ts` throws on first use
   instead, and `void deploy` no longer checks that the secret exists.
-- `vp preview` (production build in workerd) does not see server secrets from
-  `.env` or the shell, so every request fails with "SESSION_SECRET is not set".
+- `vp preview` (production build in workerd) does not read server values from
+  `.env` or the shell, so with no default for `SESSION_SECRET` every request
+  fails with "SESSION_SECRET is not set". Verified with a temporary schema
+  default: `/`, `/users/1`, `/api/users`, the client JS/CSS and `favicon.ico`
+  all return 200, with data from D1 and no render errors.
+- A fresh local D1 is empty (`vp dev` applies migrations, not the seed): run
+  `void db seed`. The demo users used to live in code; a deployed D1 starts
+  empty too, and how to seed it is undecided.
+- `favicon.ico` returns 404 under `vp dev`.
 - `npm start` / `nodeServer` are gone: a Node server has no D1.
 - The first request after Vite re-optimizes dependencies in `vp dev` can fail
   with "lazy() called but no asset manifest is set"; the next one succeeds.
@@ -47,6 +57,8 @@ Router) is not one of them, so Void treats it as a plain Void app and
 
 - A real deploy (`void connect`, `void secret put`, `void deploy`) has not
   been run.
+- Browser hydration of the production build (only the HTML and asset
+  responses were checked).
 - Mutations (`login`, `renameUser`) against D1 and the CSRF/CORS path for the
   Tauri origins.
 - `@solidjs/web/server-functions` resolves to its server build in the Worker
