@@ -2,7 +2,7 @@
 
 `fullstack` with the client half swapped out: [TanStack Router](https://tanstack.com/router) owns routing and [TanStack Query](https://tanstack.com/query) owns the data cache, while Solid's server functions, single-flight mutations, sessions, and API routes keep working unchanged. This is the agnosticism proof for the whole stack — the server half never asks who is routing.
 
-**Deployment contract:** there is a server. `vite build` emits static client assets to `dist/client`, a request handler to `dist/server/server.js`, and, via `start: { nodeServer: true }`, a ready-to-run Node server at `dist/server/node.js` that `npm start` runs. SSR is the default posture; set `ssr: false` in `vite.config.ts` for a static shell + API server: pages render on the client while server functions, single-flight, sessions, and API routes keep working. Same template, one boolean.
+**Deployment contract:** there is a server, and it runs on Cloudflare Workers through [Void](docs/void.md). `vp build` emits static client assets and the Worker; `routes/` hands every request to Solid's handler (`virtual:solid-ssr-handler`), data lives in Cloudflare D1 (`db/schema.ts`). SSR is the default posture; set `ssr: false` in `vite.config.ts` for a static shell + API server: pages render on the client while server functions, single-flight, sessions, and API routes keep working.
 
 ## Who owns what
 
@@ -43,13 +43,13 @@ One boundary, stated honestly: TanStack also ships a router-owned SSR protocol (
 These are `fullstack`'s pillars, unchanged — its README teaches each in depth:
 
 - **Sessions**: `src/server/session.ts` composes signed cookies from `@remix-run/cookie` over the request event; `login`/`logout` write it, `getCurrentUser` reads it, `renameUser` is authorized against it server-side. The 9-test suite came along too.
-- **Typed env**: `env.ts` declares the schema; `virtual:solid-env/server` reads `process.env` at boot (that's where `SESSION_SECRET` comes from), `virtual:solid-env/client` is baked at build time. Copy `.env.example` to `.env` to get started.
+- **Typed env**: `env.ts` declares the schema with Void's `defineEnv`; server code reads it through `void/env` (that's where `SESSION_SECRET` comes from), and `VITE_`-prefixed keys are baked into the client at build time. Put local values in a single root `.env` (the only dotenv file Void reads); `void env check` validates it. Production values are set with `void secret put`.
 - **API routes**: uppercase method exports under `src/api` (try `GET /api/users`), dispatched by the middleware chain. They live outside `src/routes` — that directory belongs to TanStack — so `fileRoutes` in `vite.config.ts` scans `src/api` and mounts it under `/api` with a two-line `toPath`.
 - **Server-only modules**: `src/server/db.ts` imports the `server-only` marker, so any path pulling it into the client bundle fails the build naming the importer. (Vite's dependency scanner can print exactly that error on a cold `npm run dev` start — the scanner walks imports before the `'use server'` transform runs. It skips pre-bundling and dev proceeds normally; the build-time guard is unaffected.)
 
 ## Testing
 
-Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the session suite in node against the real server runtime, with the plugin's env module stubbed (`vitest-env-server-stub.ts`).
+Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the session suite in node against the real server runtime, with `void/env` stubbed (`void-env-stub.ts`, live `process.env` reads).
 
 ## Usage
 
@@ -59,7 +59,8 @@ This is the reason you see a `pnpm-lock.yaml`. That being said, any package mana
 
 ```bash
 $ npm install # or pnpm install or yarn install
-$ cp .env.example .env # then fill in SESSION_SECRET
+$ echo "SESSION_SECRET=$(openssl rand -base64 32)" > .env
+$ npx void db seed --yes # the local D1 starts empty
 ```
 
 ### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
@@ -75,15 +76,11 @@ Open [http://localhost:3000](http://localhost:3000) to view it in the browser. T
 
 ### `npm run build`
 
-Builds client assets to `dist/client`, and the request handler plus the Node server to `dist/server`.
-
-### `npm start`
-
-Runs the production build with the emitted `dist/server/node.js` (loading `.env` if present — deploy platforms provide the real environment instead).
+Builds the client assets and the Cloudflare Worker (`.cloudflare/output`). Tauri builds emit `dist/client` and the request handler in `dist/server` instead.
 
 ### `npm run serve`
 
-`vite preview` runs the production artifact without a server file: statics from `dist/client`, everything else through the built handler.
+`vp preview` runs the production Worker build locally in workerd. Server env values are not read from `.env` there: without a default in `env.ts`, `SESSION_SECRET` is unset and every request fails.
 
 ### `npm test`
 
@@ -91,18 +88,11 @@ Runs both test projects: the component test and the session suite.
 
 ## Deployment
 
-The built server entry exposes one adapter-agnostic web `Request -> Response` handler in two forms:
+The Worker is Void's. `routes/_solid.ts` calls Solid's `handleRequest` for every URL no Void route claims, so pages, `src/api`, and the `/_server` endpoint all run in the Worker. `src/middleware.ts` reads `SESSION_SECRET` and `ALLOWED_ORIGINS` at the start of each request: Workers expose env only while a request's handler runs, and a streamed page renders past that point.
 
-```js
-import app, { handleRequest } from "./dist/server/server.js";
-// serve dist/client statically; everything else:
-const response = await handleRequest(request);
-const sameResponse = await app.fetch(request);
-```
+Data is D1: `db/schema.ts` is the source of truth, `db/migrations/` holds the generated SQL (`void db generate`), and `db/seed.sql` seeds a local database (`void db seed`). `src/server/db.ts` wraps the queries in Effects (`DbError`, `UserNotFound`).
 
-The default `{ fetch(request) }` export follows the Fetchable convention used by deployment integrations. `dist/server/node.js`, emitted by `start: { nodeServer: true }`, is the Node version of the same contract: static `dist/client` (hashed assets immutable), everything else through `handleRequest` with the raw Node request as `nativeEvent`; it also exports `listener`, `createListener`, and `serve` for composing with an existing server.
-
-The server posture is identical to `fullstack` — same build layout (`dist/client` + `dist/server`), same handler export, same boot-time env contract — so the platform recipes in [`fullstack`'s README](../fullstack/README.md#deployment) (Node, Nitro, Cloudflare Workers, Netlify) apply here verbatim (keep `setup` in the `start` block; the non-Node recipes drop `node`).
+Deploying provisions Cloudflare resources and needs a sign-in, so it is a deliberate step: `void connect --platform cloudflare`, then `void secret put SESSION_SECRET`, then `void deploy`. Notes on what is and is not verified are in [docs/void.md](docs/void.md).
 
 ## Desktop app (Tauri v2)
 

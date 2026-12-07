@@ -44,6 +44,8 @@ jobs:
             # Frontend sources, tooling and dependencies.
             web:
               - 'src/**'
+              - 'routes/**'
+              - 'db/**'
               - 'public/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -53,6 +55,7 @@ jobs:
               - 'env.ts'
               - '*.d.ts'
               - 'vitest-*.ts'
+              - 'void-*.ts'
               - 'components.json'
             # The Rust crate, and the bindings it must keep in sync.
             rust:
@@ -121,7 +124,6 @@ jobs:
         working-directory: src-tauri
       - name: Check tauri-specta bindings are up to date
         run: |
-          pnpm exec vp fmt src/bindings.gen.ts
           git diff --exit-code -- src/bindings.gen.ts || {
             echo "::error file=src/bindings.gen.ts::Bindings are stale. Run 'cargo test' in src-tauri (or 'pnpm tauri:dev') and commit src/bindings.gen.ts."
             exit 1

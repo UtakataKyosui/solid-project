@@ -27,23 +27,32 @@ import { Effect } from "effect";
 import { planFlightCollection, runFlightRecipes, setFlightGate } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
-import { env } from "virtual:solid-env/server";
+import { env } from "void/env";
 
 // Cross-origin callers: the Tauri builds load a static bundle from their own
 // origin (tauri://localhost, http://tauri.localhost) and call this server by
 // absolute URL (VITE_SERVER_URL on the client). Listing an origin opts it in;
 // the handler then answers CORS for it. Same-origin web traffic is admitted
 // as before. Credentials stay off: cookies don't travel cross-site by default.
-const allowedOrigins = env.ALLOWED_ORIGINS.split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-if (allowedOrigins.length > 0) {
-  configureServerFunctionsServer({
-    csrf: {
-      origin: (origin, request) =>
-        origin === new URL(request.url).origin || allowedOrigins.includes(origin),
-    },
-  });
+//
+// On Workers the env is only readable inside a request, so the middleware
+// (src/middleware.ts) calls this on the first request instead of the module
+// reading it at load.
+let crossOriginConfigured = false;
+export function configureCrossOrigin() {
+  if (crossOriginConfigured) return;
+  const allowedOrigins = env.ALLOWED_ORIGINS.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (allowedOrigins.length > 0) {
+    configureServerFunctionsServer({
+      csrf: {
+        origin: (origin, request) =>
+          origin === new URL(request.url).origin || allowedOrigins.includes(origin),
+      },
+    });
+  }
+  crossOriginConfigured = true;
 }
 
 registerFlightDataSource(FLIGHT_DATA_SOURCE, (event, outcome) => {

@@ -5,22 +5,21 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
-  /**  Returns a greeting built in Rust. */
-  greet: (name: string, options?: InvokeOptions) =>
-    __TAURI_INVOKE<string>("greet", { name }, options),
-  /**  Returns [`AppInfo`] for the running app. */
-  appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	/**  Returns a greeting built in Rust. */
+	greet: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("greet", { name }, options),
+	/**  Returns [`AppInfo`] for the running app. */
+	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
 };
 
 /* Types */
 /**  Static facts about the running app, shown by the frontend. */
 export type AppInfo = {
-  /**  `productName` from tauri.conf.json. */
-  name: string;
-  /**  The app version (tauri.conf.json `version`). */
-  version: string;
-  /**  The OS the app runs on (`linux`, `macos`, `windows`, `android`, `ios`). */
-  os: string;
-  /**  The CPU architecture (`x86_64`, `aarch64`, ...). */
-  arch: string;
+	/**  `productName` from tauri.conf.json. */
+	name: string,
+	/**  The app version (tauri.conf.json `version`). */
+	version: string,
+	/**  The OS the app runs on (`linux`, `macos`, `windows`, `android`, `ios`). */
+	os: string,
+	/**  The CPU architecture (`x86_64`, `aarch64`, ...). */
+	arch: string,
 };

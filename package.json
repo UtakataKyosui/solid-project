@@ -7,11 +7,10 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "start": "node --env-file-if-exists=.env dist/server/node.js",
     "serve": "vp preview",
     "test": "vp test",
     "lint": "vp lint src",
-    "prepare": "vp config",
+    "prepare": "vp config && void prepare",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
@@ -56,7 +55,8 @@
     "jsdom": "^31.0.0",
     "typescript": "^7.0.2",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "void": "^1.13.1"
   },
   "devEngines": {
     "packageManager": {
