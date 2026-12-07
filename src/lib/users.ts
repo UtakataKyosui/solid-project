@@ -39,13 +39,13 @@ export const getUser = GET(async (id: string) => {
 // ride the outgoing response (see src/server/session.ts).
 export const getCurrentUser = GET(async () => {
   "use server";
-  const userId = (await getSession())?.userId;
-  if (!userId) return null;
   return Effect.runPromise(
-    findUser(userId).pipe(
-      Effect.map((user) => ({ id: userId, ...user })),
-      Effect.catchTag("UserNotFound", () => Effect.succeed(null)),
-    ),
+    Effect.gen(function* () {
+      const userId = (yield* getSession)?.userId;
+      if (!userId) return null;
+      const user = yield* findUser(userId);
+      return { id: userId, ...user };
+    }).pipe(Effect.catchTag("UserNotFound", () => Effect.succeed(null))),
   );
 });
 
@@ -59,14 +59,18 @@ export const getCurrentUser = GET(async () => {
 // ship everything they produce.
 export async function login(id: string) {
   "use server";
-  await Effect.runPromise(findUser(id).pipe(Effect.mapError((e) => new Error(e.message))));
-  await setSession({ userId: id });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* findUser(id);
+      yield* setSession({ userId: id });
+    }).pipe(Effect.mapError((e) => new Error(e.message))),
+  );
   return reload({ revalidate: "current-user" });
 }
 
 export async function logout() {
   "use server";
-  await clearSession();
+  await Effect.runPromise(clearSession);
   return reload({ revalidate: "current-user" });
 }
 
@@ -74,9 +78,12 @@ export async function renameUser(input: { id: string; name: string }) {
   "use server";
   // Server-side authorization off the session — the UI hiding the form is
   // cosmetic; this check is the real gate.
-  if (!(await getSession())?.userId) throw new Error("Sign in to rename users");
   await Effect.runPromise(
-    updateUser(input.id, { name: input.name }).pipe(Effect.mapError((e) => new Error(e.message))),
+    Effect.gen(function* () {
+      if (!(yield* getSession)?.userId)
+        return yield* Effect.fail(new Error("Sign in to rename users"));
+      yield* updateUser(input.id, { name: input.name });
+    }).pipe(Effect.mapError((e) => new Error(e.message))),
   );
   return reload({ revalidate: "users" });
 }

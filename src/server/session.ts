@@ -15,6 +15,7 @@
 import { getRequestEvent } from "@solidjs/web";
 import type { RequestEvent, ResponseStub } from "@solidjs/web";
 import { createCookie } from "@remix-run/cookie";
+import { Data, Effect } from "effect";
 import { env } from "virtual:solid-env/server";
 
 /** Augment with whatever the app stores; keep it small (cookies cap at ~4KB). */
@@ -46,15 +47,31 @@ const cookie = createCookie("session", {
   maxAge: MAX_AGE,
 });
 
-function event(): RequestEvent & { response: ResponseStub } {
-  const e = getRequestEvent();
-  if (!e) {
-    throw new Error(
-      "session: no request event — call within a server function, SSR handler, or middleware",
-    );
+/** The helpers ran outside a server function, SSR handler, or middleware. */
+export class NoRequestEvent extends Data.TaggedError("NoRequestEvent") {
+  override get message() {
+    return "session: no request event — call within a server function, SSR handler, or middleware";
   }
-  return e as RequestEvent & { response: ResponseStub };
 }
+
+/** The cookie library failed to parse or serialize. */
+export class CookieError extends Data.TaggedError("CookieError")<{
+  readonly cause: unknown;
+}> {
+  override get message() {
+    return `session: cookie operation failed — ${String(this.cause)}`;
+  }
+}
+
+const event = Effect.suspend(() => {
+  const e = getRequestEvent();
+  return e
+    ? Effect.succeed(e as RequestEvent & { response: ResponseStub })
+    : Effect.fail(new NoRequestEvent());
+});
+
+const cookieTry = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({ try: run, catch: (cause) => new CookieError({ cause }) });
 
 /**
  * The current session, or `null` — absent, tampered, signed by a
@@ -62,30 +79,36 @@ function event(): RequestEvent & { response: ResponseStub } {
  * cookie only: a `setSession` in the same request does not read back
  * (the request is what arrived; the response is what you're building).
  */
-export async function getSession(): Promise<SessionData | null> {
-  const raw = await cookie.parse(event().request.headers.get("cookie"));
-  if (!raw) return null;
-  try {
-    const { data, exp } = JSON.parse(raw) as { data: SessionData; exp: number };
-    // Expiry is enforced HERE, server-side: the signed format carries no
-    // expiry of its own (the MAC covers the value only), and cookie
-    // Max-Age is browser hygiene a client is free to ignore.
-    return typeof exp === "number" && Date.now() < exp * 1000 ? data : null;
-  } catch {
-    return null;
-  }
-}
+export const getSession: Effect.Effect<SessionData | null, NoRequestEvent | CookieError> =
+  Effect.gen(function* () {
+    const e = yield* event;
+    const raw = yield* cookieTry(() => cookie.parse(e.request.headers.get("cookie")));
+    if (!raw) return null;
+    try {
+      const { data, exp } = JSON.parse(raw) as { data: SessionData; exp: number };
+      // Expiry is enforced HERE, server-side: the signed format carries no
+      // expiry of its own (the MAC covers the value only), and cookie
+      // Max-Age is browser hygiene a client is free to ignore.
+      return typeof exp === "number" && Date.now() < exp * 1000 ? data : null;
+    } catch {
+      return null;
+    }
+  });
 
 /** Replaces the session (whole-payload write) on the outgoing response. */
-export async function setSession(data: SessionData): Promise<void> {
-  const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
-  event().response.headers.append(
-    "set-cookie",
-    await cookie.serialize(JSON.stringify({ data, exp })),
-  );
-}
+export const setSession = (data: SessionData): Effect.Effect<void, NoRequestEvent | CookieError> =>
+  Effect.gen(function* () {
+    const e = yield* event;
+    const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
+    const serialized = yield* cookieTry(() => cookie.serialize(JSON.stringify({ data, exp })));
+    e.response.headers.append("set-cookie", serialized);
+  });
 
 /** Expires the session cookie on the outgoing response. */
-export async function clearSession(): Promise<void> {
-  event().response.headers.append("set-cookie", await cookie.serialize("", { maxAge: 0 }));
-}
+export const clearSession: Effect.Effect<void, NoRequestEvent | CookieError> = Effect.gen(
+  function* () {
+    const e = yield* event;
+    const serialized = yield* cookieTry(() => cookie.serialize("", { maxAge: 0 }));
+    e.response.headers.append("set-cookie", serialized);
+  },
+);

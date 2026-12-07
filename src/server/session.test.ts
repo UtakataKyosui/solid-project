@@ -13,6 +13,7 @@
  * exactly how a rotation deployment behaves (new process, new list).
  */
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { Effect } from "effect";
 import { commitEventResponse, createRequestEvent } from "@solidjs/web";
 import { provideRequestEvent } from "@solidjs/web/storage";
 
@@ -53,7 +54,7 @@ describe("session helper (real request/response cycle)", () => {
   it("login sets a signed, attribute-correct session cookie on the outgoing response", async () => {
     const { setSession } = await loadSession("secret-one");
     const { response } = await runRequest(new Request("http://localhost/login"), () =>
-      setSession({ userId: "user_1" }),
+      Effect.runPromise(setSession({ userId: "user_1" })),
     );
     const [cookie] = response.headers.getSetCookie();
     expect(cookie).toMatch(/^session=/);
@@ -69,13 +70,13 @@ describe("session helper (real request/response cycle)", () => {
   it("the next request carrying the cookie reads the session back", async () => {
     const session = await loadSession("secret-one");
     const login = await runRequest(new Request("http://localhost/login"), () =>
-      session.setSession({ userId: "user_1" }),
+      Effect.runPromise(session.setSession({ userId: "user_1" })),
     );
     const { result } = await runRequest(
       new Request("http://localhost/me", {
         headers: { cookie: sessionPair(login.response) },
       }),
-      () => session.getSession(),
+      () => Effect.runPromise(session.getSession),
     );
     expect(result).toEqual({ userId: "user_1" });
   });
@@ -83,7 +84,7 @@ describe("session helper (real request/response cycle)", () => {
   it("no cookie, foreign cookies, or a tampered value all read as null", async () => {
     const session = await loadSession("secret-one");
     const login = await runRequest(new Request("http://localhost/login"), () =>
-      session.setSession({ userId: "user_1" }),
+      Effect.runPromise(session.setSession({ userId: "user_1" })),
     );
     const pair = sessionPair(login.response);
     const tampered = pair.replace(/^session=(.)/, (_, c) => `session=${c === "A" ? "B" : "A"}`);
@@ -94,7 +95,7 @@ describe("session helper (real request/response cycle)", () => {
       { cookie: tampered },
     ] as const) {
       const { result } = await runRequest(new Request("http://localhost/me", { headers }), () =>
-        session.getSession(),
+        Effect.runPromise(session.getSession),
       );
       expect(result).toBeNull();
     }
@@ -103,7 +104,7 @@ describe("session helper (real request/response cycle)", () => {
   it("expiry is enforced server-side even though the cookie is still presented", async () => {
     const session = await loadSession("secret-one");
     const login = await runRequest(new Request("http://localhost/login"), () =>
-      session.setSession({ userId: "user_1" }),
+      Effect.runPromise(session.setSession({ userId: "user_1" })),
     );
     const pair = sessionPair(login.response);
 
@@ -112,7 +113,7 @@ describe("session helper (real request/response cycle)", () => {
     vi.setSystemTime(Date.now() + (60 * 60 * 24 * 7 + 60) * 1000);
     const { result } = await runRequest(
       new Request("http://localhost/me", { headers: { cookie: pair } }),
-      () => session.getSession(),
+      () => Effect.runPromise(session.getSession),
     );
     expect(result).toBeNull();
   });
@@ -120,21 +121,21 @@ describe("session helper (real request/response cycle)", () => {
   it("rotation: a cookie signed under the old secret verifies under 'new,old', not under 'new'", async () => {
     const oldDeploy = await loadSession("old-secret");
     const login = await runRequest(new Request("http://localhost/login"), () =>
-      oldDeploy.setSession({ userId: "user_1" }),
+      Effect.runPromise(oldDeploy.setSession({ userId: "user_1" })),
     );
     const pair = sessionPair(login.response);
 
     const rotated = await loadSession("new-secret,old-secret");
     const kept = await runRequest(
       new Request("http://localhost/me", { headers: { cookie: pair } }),
-      () => rotated.getSession(),
+      () => Effect.runPromise(rotated.getSession),
     );
     expect(kept.result).toEqual({ userId: "user_1" });
 
     const dropped = await loadSession("new-secret");
     const gone = await runRequest(
       new Request("http://localhost/me", { headers: { cookie: pair } }),
-      () => dropped.getSession(),
+      () => Effect.runPromise(dropped.getSession),
     );
     expect(gone.result).toBeNull();
   });
@@ -142,14 +143,14 @@ describe("session helper (real request/response cycle)", () => {
   it("fresh cookies are signed by the FIRST secret in the list", async () => {
     const rotated = await loadSession("new-secret,old-secret");
     const login = await runRequest(new Request("http://localhost/login"), () =>
-      rotated.setSession({ userId: "user_2" }),
+      Effect.runPromise(rotated.setSession({ userId: "user_2" })),
     );
     const pair = sessionPair(login.response);
 
     const newOnly = await loadSession("new-secret");
     const { result } = await runRequest(
       new Request("http://localhost/me", { headers: { cookie: pair } }),
-      () => newOnly.getSession(),
+      () => Effect.runPromise(newOnly.getSession),
     );
     expect(result).toEqual({ userId: "user_2" });
   });
@@ -157,7 +158,7 @@ describe("session helper (real request/response cycle)", () => {
   it("clearSession expires the cookie on the outgoing response", async () => {
     const session = await loadSession("secret-one");
     const { response } = await runRequest(new Request("http://localhost/logout"), () =>
-      session.clearSession(),
+      Effect.runPromise(session.clearSession),
     );
     const [cookie] = response.headers.getSetCookie();
     expect(cookie).toMatch(/^session=;/);
@@ -172,6 +173,6 @@ describe("session helper (real request/response cycle)", () => {
 
   it("outside a request scope the helpers fail with a directed error", async () => {
     const { getSession } = await loadSession("secret-one");
-    await expect(getSession()).rejects.toThrow(/no request event/);
+    await expect(Effect.runPromise(getSession)).rejects.toThrow(/no request event/);
   });
 });
