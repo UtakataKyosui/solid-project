@@ -8,6 +8,7 @@
 // signatures + form `action` posts for no-JS progressive enhancement.)
 import { reload } from "@solidjs/web";
 import { GET } from "@solidjs/web/server-functions";
+import { Effect } from "effect";
 
 import { findUser, listUsers, updateUser } from "../server/db";
 import { clearSession, getSession, setSession } from "../server/session";
@@ -20,21 +21,32 @@ import { clearSession, getSession, setSession } from "../server/session";
 // HTTP semantics).
 export const getUsers = GET(async () => {
   "use server";
-  return listUsers();
+  return Effect.runPromise(listUsers);
 });
 
 export const getUser = GET(async (id: string) => {
   "use server";
-  return findUser(id) ?? { name: "Unknown", title: "No such user" };
+  return Effect.runPromise(
+    findUser(id).pipe(
+      Effect.catchTag("UserNotFound", () =>
+        Effect.succeed({ name: "Unknown", title: "No such user" }),
+      ),
+    ),
+  );
 });
 
 // The session read: who is signed in. The cookie writes in login/logout
 // ride the outgoing response (see src/server/session.ts).
 export const getCurrentUser = GET(async () => {
   "use server";
-  const userId = (await getSession())?.userId;
-  const user = userId ? findUser(userId) : undefined;
-  return user ? { id: userId!, ...user } : null;
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const userId = (yield* getSession)?.userId;
+      if (!userId) return null;
+      const user = yield* findUser(userId);
+      return { id: userId, ...user };
+    }).pipe(Effect.catchTag("UserNotFound", () => Effect.succeed(null))),
+  );
 });
 
 // Mutations declare what they invalidate: `reload({ revalidate: key })`
@@ -47,14 +59,18 @@ export const getCurrentUser = GET(async () => {
 // ship everything they produce.
 export async function login(id: string) {
   "use server";
-  if (!findUser(id)) throw new Error(`No user "${id}"`);
-  await setSession({ userId: id });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* findUser(id);
+      yield* setSession({ userId: id });
+    }).pipe(Effect.mapError((e) => new Error(e.message))),
+  );
   return reload({ revalidate: "current-user" });
 }
 
 export async function logout() {
   "use server";
-  await clearSession();
+  await Effect.runPromise(clearSession);
   return reload({ revalidate: "current-user" });
 }
 
@@ -62,7 +78,12 @@ export async function renameUser(input: { id: string; name: string }) {
   "use server";
   // Server-side authorization off the session — the UI hiding the form is
   // cosmetic; this check is the real gate.
-  if (!(await getSession())?.userId) throw new Error("Sign in to rename users");
-  updateUser(input.id, { name: input.name });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      if (!(yield* getSession)?.userId)
+        return yield* Effect.fail(new Error("Sign in to rename users"));
+      yield* updateUser(input.id, { name: input.name });
+    }).pipe(Effect.mapError((e) => new Error(e.message))),
+  );
   return reload({ revalidate: "users" });
 }
