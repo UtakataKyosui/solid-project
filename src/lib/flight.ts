@@ -27,6 +27,7 @@
 // Mutations that declare nothing keep today's behavior exactly.
 import { hashKey } from "@tanstack/solid-query";
 import { SINGLE_FLIGHT_HEADER } from "@solidjs/web/server-functions";
+import { Effect } from "effect";
 import type { QueryClient, QueryKey } from "@tanstack/solid-query";
 
 /** Request header carrying the report; JSON, ASCII-escaped, capped. */
@@ -103,32 +104,33 @@ export function flightReporter(queryClient: QueryClient) {
  * instances to re-execute. Without declared keys there is no plan — the
  * declaration is what licenses skipping — and collection stays full.
  */
-export function planFlightCollection(request: Request, revalidateKeys: Array<string> | undefined) {
-  let report: FlightReport | undefined;
-  try {
+export const planFlightCollection = (request: Request, revalidateKeys: Array<string> | undefined) =>
+  Effect.try(() => {
     const raw = request.headers.get(FLIGHT_REPORT_HEADER);
-    if (raw) report = JSON.parse(raw) as FlightReport;
-  } catch {
+    return raw ? (JSON.parse(raw) as FlightReport) : undefined;
+  }).pipe(
     // a malformed report is no report
-  }
-  const declared = (key: QueryKey) => revalidateKeys?.includes(String(key[0])) ?? false;
-  return {
-    /** Skip fetching what the client holds — unless the mutation declared it. */
-    skip: (key: QueryKey) =>
-      revalidateKeys !== undefined &&
-      report !== undefined &&
-      report.i.includes(hashKey(key)) &&
-      !declared(key),
-    /** Declared, active on the client, shaped like a recipe. */
-    recipes:
-      revalidateKeys && report
-        ? report.r.filter(
-            ([key, recipe]) =>
-              declared(key) && typeof recipe?.id === "string" && Array.isArray(recipe.args),
-          )
-        : [],
-  };
-}
+    Effect.orElseSucceed((): FlightReport | undefined => undefined),
+    Effect.map((report) => {
+      const declared = (key: QueryKey) => revalidateKeys?.includes(String(key[0])) ?? false;
+      return {
+        /** Skip fetching what the client holds — unless the mutation declared it. */
+        skip: (key: QueryKey) =>
+          revalidateKeys !== undefined &&
+          report !== undefined &&
+          report.i.includes(hashKey(key)) &&
+          !declared(key),
+        /** Declared, active on the client, shaped like a recipe. */
+        recipes:
+          revalidateKeys && report
+            ? report.r.filter(
+                ([key, recipe]) =>
+                  declared(key) && typeof recipe?.id === "string" && Array.isArray(recipe.args),
+              )
+            : [],
+      };
+    }),
+  );
 
 // The gate rides the per-request QueryClient so `prefetch` (src/lib/
 // queries.ts) can consult it without threading arguments through loaders.
@@ -149,23 +151,28 @@ export function flightGateSkips(queryClient: QueryClient, key: QueryKey) {
  * refetches), and each function does its own authorization, exactly as if
  * the client had called it over RPC directly.
  */
-export async function runFlightRecipes(
+export const runFlightRecipes = (
   queryClient: QueryClient,
   recipes: Array<[QueryKey, FlightRecipe]>,
-) {
-  if (recipes.length === 0) return;
-  const { getServerFunction } = await import("@solidjs/web/server-functions/server");
-  await Promise.all(
-    recipes.map(([queryKey, recipe]) => {
-      // Already collected (or being collected) by a loader: covered.
-      if (queryClient.getQueryCache().get(hashKey(queryKey))) return;
-      return queryClient
-        .prefetchQuery({
-          queryKey,
-          queryFn: () => getServerFunction(recipe.id)(...recipe.args),
-          retry: false,
-        })
-        .catch(() => undefined);
-    }),
-  );
-}
+) =>
+  Effect.gen(function* () {
+    if (recipes.length === 0) return;
+    const { getServerFunction } = yield* Effect.promise(
+      () => import("@solidjs/web/server-functions/server"),
+    );
+    yield* Effect.forEach(
+      recipes,
+      ([queryKey, recipe]) =>
+        // Already collected (or being collected) by a loader: covered.
+        queryClient.getQueryCache().get(hashKey(queryKey))
+          ? Effect.void
+          : Effect.tryPromise(() =>
+              queryClient.prefetchQuery({
+                queryKey,
+                queryFn: () => getServerFunction(recipe.id)(...recipe.args),
+                retry: false,
+              }),
+            ).pipe(Effect.ignore),
+      { concurrency: "unbounded", discard: true },
+    );
+  });
