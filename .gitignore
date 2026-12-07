@@ -30,3 +30,9 @@ Thumbs.db
 
 # TanStack Router plugin cache
 .tanstack/
+
+# Void
+.void
+.cloudflare
+.void-wrangler.jsonc
+*.tsbuildinfo

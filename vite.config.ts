@@ -5,6 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import solid from "@solidjs/vite-plugin";
+import { voidPlugin } from "void";
 
 // The Tauri CLI sets TAURI_ENV_* variables for `beforeDevCommand` /
 // `beforeBuildCommand` (see src-tauri/tauri.conf.json). A Tauri webview loads
@@ -16,6 +17,10 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 // machine's LAN address: the dev server and HMR socket must listen there so
 // the phone's webview can reach them.
 const tauriDevHost = process.env.TAURI_DEV_HOST;
+// Void targets Cloudflare Workers. The Tauri shell and the unit tests run
+// without it, and `void/env` (a Workers-only module) falls back to the
+// process.env stub below.
+const useVoid = !isTauri && !process.env.VITEST;
 
 // Client start mode prerenders the shell through the built server handler,
 // which validates server env at boot. Only `dist/client` ships inside the
@@ -29,13 +34,23 @@ if (isTauri && !process.env.SESSION_SECRET) {
 export default defineConfig({
   // Keep Rust/Tauri CLI output visible in the shared terminal.
   clearScreen: isTauri ? false : undefined,
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    alias: useVoid
+      ? undefined
+      : [
+          {
+            find: /^void\/env$/,
+            replacement: fileURLToPath(new URL("./void-env-stub.ts", import.meta.url)),
+          },
+        ],
+  },
   staged: {
     "*": "vp check --fix",
   },
-  fmt: { ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts", "src/bindings.gen.ts"] },
+  fmt: { ignorePatterns: ["src/routeTree.gen.ts", "src/bindings.gen.ts"] },
   lint: {
-    ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts", "src/bindings.gen.ts"],
+    ignorePatterns: ["src/routeTree.gen.ts", "src/bindings.gen.ts"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },
@@ -46,6 +61,9 @@ export default defineConfig({
   // dist/client and the request handler to dist/server, plus the Node server
   // (dist/server/node.js) `npm start` runs.
   plugins: lazyPlugins(() => [
+    // Cloudflare Workers build, bindings, and typed env (`void/env`); it must
+    // come before the framework plugins.
+    ...(useVoid ? [voidPlugin()] : []),
     // Generates src/routeTree.gen.ts from src/routes; must be registered
     // before solid(). Each route's component compiles to a lazy chunk that
     // resolves at the read point during hydration (the router commits the
@@ -69,6 +87,8 @@ export default defineConfig({
       // client while server functions, sessions, and API routes keep working.
       // Tauri builds are client-rendered (see `isTauri` above).
       ssr: !isTauri,
+      // Typed env belongs to Void (env.ts, `void/env`).
+      env: false,
       // Dev-only: capture control at /__solid/diagnostics (see AGENTS.md).
       diagnostics: true,
       // The serverSetup module runs in the handler graph before any dispatch:
@@ -136,12 +156,6 @@ export default defineConfig({
               replacement: fileURLToPath(
                 new URL("./node_modules/@solidjs/web/storage/dist/storage.js", import.meta.url),
               ),
-            },
-            // Tests run outside the turnkey server: the plugin's env module
-            // is stubbed with the same contract (live process.env reads).
-            {
-              find: "virtual:solid-env/server",
-              replacement: fileURLToPath(new URL("./vitest-env-server-stub.ts", import.meta.url)),
             },
           ],
         },

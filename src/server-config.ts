@@ -27,7 +27,7 @@ import { Effect } from "effect";
 import { planFlightCollection, runFlightRecipes, setFlightGate } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
-import { env } from "virtual:solid-env/server";
+import { env } from "void/env";
 
 // Cross-origin callers: the Tauri builds load a static bundle from their own
 // origin (tauri://localhost, http://tauri.localhost) and call this server by

@@ -2,7 +2,6 @@ import { isServer } from "@solidjs/web";
 import * as serverFunctions from "@solidjs/web/server-functions";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { RouterProvider } from "@tanstack/solid-router";
-import { env } from "virtual:solid-env/client";
 
 import { flightReporter } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
@@ -29,8 +28,8 @@ const queryClient = createQueryClient();
 // ALLOWED_ORIGINS (see src/server-config.ts).
 if (!isServer) {
   serverFunctions.configureServerFunctionsClient({
-    ...(env.VITE_SERVER_URL && {
-      endpoint: new URL("/_server", env.VITE_SERVER_URL).href,
+    ...(import.meta.env.VITE_SERVER_URL && {
+      endpoint: new URL("/_server", import.meta.env.VITE_SERVER_URL).href,
     }),
     prepareRequest: flightReporter(queryClient),
   });
