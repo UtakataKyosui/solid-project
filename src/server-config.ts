@@ -22,6 +22,7 @@ import {
 } from "@solidjs/web/server-functions/server";
 import { FLIGHT_DATA_SOURCE, dehydrateSettled } from "@tanstack/solid-query";
 import { loadFlightTarget } from "@tanstack/solid-router/ssr/server";
+import { Effect } from "effect";
 
 import { planFlightCollection, runFlightRecipes, setFlightGate } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
@@ -58,19 +59,28 @@ registerFlightDataSource(FLIGHT_DATA_SOURCE, (event, outcome) => {
   // names, and the recipes re-execute declared queries the loaders don't
   // own. Undeclared mutations get an empty plan — full collection, exactly
   // the sequence above.
-  const queryClient = createQueryClient();
-  const plan = planFlightCollection(outcome.request, outcome.revalidateKeys);
-  setFlightGate(queryClient, plan.skip);
-  return loadFlightTarget({
-    router: createAppRouter(queryClient),
-    event,
-    outcome,
-    async collect() {
-      await runFlightRecipes(queryClient, plan.recipes);
-      const state = await dehydrateSettled(queryClient);
-      // With keys declared, an empty slice still ships: delivering it is
-      // what hands the response to the client-side sweep.
-      return state.queries.length > 0 || outcome.revalidateKeys ? state : undefined;
-    },
-  });
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const queryClient = createQueryClient();
+      const plan = yield* planFlightCollection(outcome.request, outcome.revalidateKeys);
+      setFlightGate(queryClient, plan.skip);
+      return yield* Effect.promise(() =>
+        loadFlightTarget({
+          router: createAppRouter(queryClient),
+          event,
+          outcome,
+          collect: () =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                yield* runFlightRecipes(queryClient, plan.recipes);
+                const state = yield* Effect.promise(() => dehydrateSettled(queryClient));
+                // With keys declared, an empty slice still ships: delivering it is
+                // what hands the response to the client-side sweep.
+                return state.queries.length > 0 || outcome.revalidateKeys ? state : undefined;
+              }),
+            ),
+        }),
+      );
+    }),
+  );
 });
