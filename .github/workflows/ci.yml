@@ -124,7 +124,6 @@ jobs:
         working-directory: src-tauri
       - name: Check tauri-specta bindings are up to date
         run: |
-          pnpm exec vp fmt src/bindings.gen.ts
           git diff --exit-code -- src/bindings.gen.ts || {
             echo "::error file=src/bindings.gen.ts::Bindings are stale. Run 'cargo test' in src-tauri (or 'pnpm tauri:dev') and commit src/bindings.gen.ts."
             exit 1
