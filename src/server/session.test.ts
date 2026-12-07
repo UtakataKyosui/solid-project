@@ -165,10 +165,13 @@ describe("session helper (real request/response cycle)", () => {
     expect(cookie).toContain("Max-Age=0");
   });
 
-  it("missing SESSION_SECRET fails loudly at module init", async () => {
+  it("missing SESSION_SECRET fails loudly on first use", async () => {
     delete process.env.SESSION_SECRET;
     vi.resetModules();
-    await expect(import("./session")).rejects.toThrow(/SESSION_SECRET is not set/);
+    const fresh = await import("./session");
+    await expect(
+      runRequest(new Request("http://localhost/me"), () => Effect.runPromise(fresh.getSession)),
+    ).rejects.toThrow(/SESSION_SECRET is not set/);
   });
 
   it("outside a request scope the helpers fail with a directed error", async () => {

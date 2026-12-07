@@ -12,8 +12,20 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createAPIHandler } from "filesystem-routing/api";
 import routes from "virtual:file-routes";
 
+import { prepareSession } from "./server/session";
+import { configureCrossOrigin } from "./server-config";
+
 // createAPIHandler serves the GET/POST/... exports of the modules under
 // src/api (mounted at /api — see the fileRoutes config in vite.config.ts)
 // and passes everything else down the chain. It takes the request event
 // directly and hands that same event to the handler (params written onto it).
-export default [createAPIHandler(routes)] satisfies StartMiddleware[];
+export default [
+  // Workers expose env only while a request's handler is running, and a
+  // streamed page renders past that point: read what the app needs up front.
+  (event, next) => {
+    configureCrossOrigin();
+    prepareSession();
+    return next();
+  },
+  createAPIHandler(routes),
+] satisfies StartMiddleware[];

@@ -28,23 +28,29 @@ const MAX_AGE = 60 * 60 * 24 * 7; // seconds — drives cookie Max-Age AND the e
 // entry signs, every entry verifies. To rotate, prepend the new secret
 // (`SESSION_SECRET="new,old"`) and drop the old one after a MAX_AGE
 // window. Dropping every old secret logs every outstanding session out.
-const secrets = (env.SESSION_SECRET ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
-if (secrets.length === 0) {
-  throw new Error(
-    "session: SESSION_SECRET is not set — generate one with `openssl rand -base64 32`",
-  );
-}
-
-const cookie = createCookie("session", {
-  secrets,
-  httpOnly: true, // explicit: @remix-run/cookie defaults httpOnly/secure to FALSE
-  secure: true,
-  sameSite: "Lax",
-  maxAge: MAX_AGE,
-});
+//
+// Built on first use rather than at import: on Workers the env is only
+// readable inside a request.
+let cookieInstance: ReturnType<typeof createCookie> | undefined;
+const sessionCookie = () => {
+  if (cookieInstance) return cookieInstance;
+  const secrets = (env.SESSION_SECRET ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (secrets.length === 0) {
+    throw new Error(
+      "session: SESSION_SECRET is not set — generate one with `openssl rand -base64 32`",
+    );
+  }
+  return (cookieInstance = createCookie("session", {
+    secrets,
+    httpOnly: true, // explicit: @remix-run/cookie defaults httpOnly/secure to FALSE
+    secure: true,
+    sameSite: "Lax",
+    maxAge: MAX_AGE,
+  }));
+};
 
 /** The helpers ran outside a server function, SSR handler, or middleware. */
 export class NoRequestEvent extends Schema.TaggedError<NoRequestEvent>()("NoRequestEvent", {}) {
@@ -61,6 +67,17 @@ export class CookieError extends Schema.TaggedError<CookieError>()("CookieError"
     return `session: cookie operation failed — ${String(this.cause)}`;
   }
 }
+
+/**
+ * Reads the secrets while the request's env scope is open. Streaming SSR keeps
+ * rendering after the handler has returned, when `void/env` is no longer
+ * readable — so the middleware calls this first, and later reads hit the cache.
+ */
+export const prepareSession = () => {
+  sessionCookie();
+};
+
+const cookieEffect = Effect.sync(sessionCookie);
 
 const event = Effect.suspend(() => {
   const e = getRequestEvent();
@@ -81,6 +98,7 @@ const cookieTry = <A>(run: () => Promise<A>) =>
 export const getSession: Effect.Effect<SessionData | null, NoRequestEvent | CookieError> =
   Effect.gen(function* () {
     const e = yield* event;
+    const cookie = yield* cookieEffect;
     const raw = yield* cookieTry(() => cookie.parse(e.request.headers.get("cookie")));
     if (!raw) return null;
     try {
@@ -99,6 +117,7 @@ export const setSession = (data: SessionData): Effect.Effect<void, NoRequestEven
   Effect.gen(function* () {
     const e = yield* event;
     const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
+    const cookie = yield* cookieEffect;
     const serialized = yield* cookieTry(() => cookie.serialize(JSON.stringify({ data, exp })));
     e.response.headers.append("set-cookie", serialized);
   });
@@ -107,6 +126,7 @@ export const setSession = (data: SessionData): Effect.Effect<void, NoRequestEven
 export const clearSession: Effect.Effect<void, NoRequestEvent | CookieError> = Effect.gen(
   function* () {
     const e = yield* event;
+    const cookie = yield* cookieEffect;
     const serialized = yield* cookieTry(() => cookie.serialize("", { maxAge: 0 }));
     e.response.headers.append("set-cookie", serialized);
   },
