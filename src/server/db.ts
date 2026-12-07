@@ -2,11 +2,24 @@
 // could reach the client bundle fails the build (the `server-only` marker
 // comes typed via @solidjs/vite-plugin/boundary-modules). Swap the Map for a
 // real database client — this file is the only place that knows.
+//
+// Every operation is an Effect: expected failures (a missing user) live in
+// the error channel as tagged errors, so callers handle them with
+// `Effect.catchTag` instead of try/catch.
 import "server-only";
+import { Data, Effect } from "effect";
 
 export interface User {
   name: string;
   title: string;
+}
+
+export class UserNotFound extends Data.TaggedError("UserNotFound")<{
+  readonly id: string;
+}> {
+  override get message() {
+    return `No user "${this.id}"`;
+  }
 }
 
 const users = new Map<string, User>([
@@ -15,15 +28,17 @@ const users = new Map<string, User>([
   ["3", { name: "Margaret Hamilton", title: "Took Apollo to the moon" }],
 ]);
 
-export function listUsers() {
-  return Array.from(users, ([id, user]) => ({ id, ...user }));
-}
+export const listUsers = Effect.sync(() => Array.from(users, ([id, user]) => ({ id, ...user })));
 
-export function findUser(id: string) {
-  return users.get(id);
-}
+export const findUser = (id: string): Effect.Effect<User, UserNotFound> =>
+  Effect.suspend(() => {
+    const user = users.get(id);
+    return user ? Effect.succeed(user) : Effect.fail(new UserNotFound({ id }));
+  });
 
-export function updateUser(id: string, data: Partial<User>) {
-  const user = users.get(id);
-  if (user) users.set(id, { ...user, ...data });
-}
+export const updateUser = (id: string, data: Partial<User>): Effect.Effect<void, UserNotFound> =>
+  findUser(id).pipe(
+    Effect.map((user) => {
+      users.set(id, { ...user, ...data });
+    }),
+  );
