@@ -105,6 +105,34 @@ export default defineConfig({
       toPath: (file) => "/api" + routePathFromFile(file),
     }),
   ]),
+  // Void's dev worker discovers these only while serving the first request;
+  // each late find reloads the worker mid-request and that request fails
+  // (HEAD_TAG_INVALID, then "lazy() called but no asset manifest is set").
+  // Optimizing them up front keeps the first request clean.
+  ...(useVoid
+    ? {
+        environments: {
+          void_worker: {
+            optimizeDeps: {
+              include: [
+                "@solidjs/web",
+                "@solidjs/web/storage",
+                "@solidjs/web/server-functions",
+                "@solidjs/web/server-functions/server",
+                "@solidjs/start-devtools",
+                "@tanstack/solid-query",
+                "@tanstack/solid-router/ssr/server",
+                "@remix-run/cookie",
+                "effect",
+                "filesystem-routing/api",
+                "solid-js",
+                "@tauri-apps/api/core",
+              ],
+            },
+          },
+        },
+      }
+    : {}),
   server: {
     port: 3000,
     host: tauriDevHost || undefined,
