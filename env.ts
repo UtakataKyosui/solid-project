@@ -12,10 +12,7 @@ export default defineEnv({
   // rotation story. Generate one: `openssl rand -base64 32`. Optional in the
   // schema only because Void 1.13 fails `vp dev` on a required key that also
   // has a local value; session.ts throws on first use when it is missing.
-  SESSION_SECRET: v.optional(
-    v.pipe(v.string(), v.minLength(32)),
-    "temporary-preview-only-secret-0123456789abcdef",
-  ),
+  SESSION_SECRET: v.optional(v.pipe(v.string(), v.minLength(32))),
   // Comma-separated extra origins allowed to call server functions
   // cross-origin — the Tauri webviews of the desktop/mobile builds:
   // `tauri://localhost` (macOS/iOS/Linux) and `http://tauri.localhost`
