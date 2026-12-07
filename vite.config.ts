@@ -33,9 +33,9 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: { ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts"] },
+  fmt: { ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts", "src/bindings.gen.ts"] },
   lint: {
-    ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts"],
+    ignorePatterns: ["solid-env.d.ts", "src/routeTree.gen.ts", "src/bindings.gen.ts"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },
