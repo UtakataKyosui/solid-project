@@ -7,16 +7,16 @@
 // the error channel as tagged errors, so callers handle them with
 // `Effect.catchTag` instead of try/catch.
 import "server-only";
-import { Data, Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 export interface User {
   name: string;
   title: string;
 }
 
-export class UserNotFound extends Data.TaggedError("UserNotFound")<{
-  readonly id: string;
-}> {
+export class UserNotFound extends Schema.TaggedError<UserNotFound>()("UserNotFound", {
+  id: Schema.String,
+}) {
   override get message() {
     return `No user "${this.id}"`;
   }

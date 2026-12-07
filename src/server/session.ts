@@ -15,7 +15,7 @@
 import { getRequestEvent } from "@solidjs/web";
 import type { RequestEvent, ResponseStub } from "@solidjs/web";
 import { createCookie } from "@remix-run/cookie";
-import { Data, Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { env } from "virtual:solid-env/server";
 
 /** Augment with whatever the app stores; keep it small (cookies cap at ~4KB). */
@@ -48,16 +48,16 @@ const cookie = createCookie("session", {
 });
 
 /** The helpers ran outside a server function, SSR handler, or middleware. */
-export class NoRequestEvent extends Data.TaggedError("NoRequestEvent") {
+export class NoRequestEvent extends Schema.TaggedError<NoRequestEvent>()("NoRequestEvent", {}) {
   override get message() {
     return "session: no request event — call within a server function, SSR handler, or middleware";
   }
 }
 
 /** The cookie library failed to parse or serialize. */
-export class CookieError extends Data.TaggedError("CookieError")<{
-  readonly cause: unknown;
-}> {
+export class CookieError extends Schema.TaggedError<CookieError>()("CookieError", {
+  cause: Schema.Unknown,
+}) {
   override get message() {
     return `session: cookie operation failed — ${String(this.cause)}`;
   }
