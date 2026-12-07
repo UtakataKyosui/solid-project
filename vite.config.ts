@@ -18,8 +18,8 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 // the phone's webview can reach them.
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 // Void targets Cloudflare Workers. The Tauri shell and the unit tests run
-// without it, and `void/env` (a Workers-only module) falls back to the
-// process.env stub below.
+// without it, and the Workers-only modules `void/env` and `void/db` fall back
+// to the stubs below.
 const useVoid = !isTauri && !process.env.VITEST;
 
 // Client start mode prerenders the shell through the built server handler,
@@ -43,6 +43,10 @@ export default defineConfig({
             find: /^void\/env$/,
             replacement: fileURLToPath(new URL("./void-env-stub.ts", import.meta.url)),
           },
+          {
+            find: /^(void\/db|@schema)$/,
+            replacement: fileURLToPath(new URL("./void-db-stub.ts", import.meta.url)),
+          },
         ],
   },
   staged: {
@@ -57,9 +61,9 @@ export default defineConfig({
   },
   // Turnkey streaming SSR under a third-party router: no index.html and no
   // entry files — the plugin generates the entries around src/App.tsx,
-  // wrapped in src/Document.tsx. `vite build` emits client assets to
-  // dist/client and the request handler to dist/server, plus the Node server
-  // (dist/server/node.js) `npm start` runs.
+  // wrapped in src/Document.tsx. Void owns the Worker build (routes/ hands
+  // every request to this handler); Tauri builds emit client assets to
+  // dist/client and the request handler to dist/server.
   plugins: lazyPlugins(() => [
     // Cloudflare Workers build, bindings, and typed env (`void/env`); it must
     // come before the framework plugins.
@@ -77,9 +81,6 @@ export default defineConfig({
         // router + Query cache and runs the loaders (see src/setup.tsx).
         // Ignored when `ssr` is false.
         serverRenderSetup: "./src/setup.tsx",
-        // Emit dist/server/node.js: a ready-to-run Node server (static
-        // assets + the handler). Other platforms import dist/server/server.js.
-        nodeServer: true,
         // Typed env is on by convention: ./env.ts is probed automatically.
         // (Set the top-level `env: false` option to opt out.)
       },

@@ -2,7 +2,7 @@
 
 `fullstack` with the client half swapped out: [TanStack Router](https://tanstack.com/router) owns routing and [TanStack Query](https://tanstack.com/query) owns the data cache, while Solid's server functions, single-flight mutations, sessions, and API routes keep working unchanged. This is the agnosticism proof for the whole stack — the server half never asks who is routing.
 
-**Deployment contract:** there is a server. `vite build` emits static client assets to `dist/client`, a request handler to `dist/server/server.js`, and, via `start: { nodeServer: true }`, a ready-to-run Node server at `dist/server/node.js` that `npm start` runs. SSR is the default posture; set `ssr: false` in `vite.config.ts` for a static shell + API server: pages render on the client while server functions, single-flight, sessions, and API routes keep working. Same template, one boolean.
+**Deployment contract:** there is a server, and it runs on Cloudflare Workers through [Void](docs/void.md). `vp build` emits static client assets and the Worker; `routes/` hands every request to Solid's handler (`virtual:solid-ssr-handler`), data lives in Cloudflare D1 (`db/schema.ts`). SSR is the default posture; set `ssr: false` in `vite.config.ts` for a static shell + API server: pages render on the client while server functions, single-flight, sessions, and API routes keep working.
 
 ## Who owns what
 
@@ -75,15 +75,11 @@ Open [http://localhost:3000](http://localhost:3000) to view it in the browser. T
 
 ### `npm run build`
 
-Builds client assets to `dist/client`, and the request handler plus the Node server to `dist/server`.
-
-### `npm start`
-
-Runs the production build with the emitted `dist/server/node.js` (loading `.env` if present — deploy platforms provide the real environment instead).
+Builds the client assets and the Cloudflare Worker (`.cloudflare/output`). Tauri builds emit `dist/client` and the request handler in `dist/server` instead.
 
 ### `npm run serve`
 
-`vite preview` runs the production artifact without a server file: statics from `dist/client`, everything else through the built handler.
+`vp preview` runs the production Worker build locally in workerd. Void does not hand local `.env` values to a production build, so server secrets are only verifiable after a deploy.
 
 ### `npm test`
 
@@ -91,18 +87,11 @@ Runs both test projects: the component test and the session suite.
 
 ## Deployment
 
-The built server entry exposes one adapter-agnostic web `Request -> Response` handler in two forms:
+The Worker is Void's. `routes/_solid.ts` calls Solid's `handleRequest` for every URL no Void route claims, so pages, `src/api`, and the `/_server` endpoint all run in the Worker. `src/middleware.ts` reads `SESSION_SECRET` and `ALLOWED_ORIGINS` at the start of each request: Workers expose env only while a request's handler runs, and a streamed page renders past that point.
 
-```js
-import app, { handleRequest } from "./dist/server/server.js";
-// serve dist/client statically; everything else:
-const response = await handleRequest(request);
-const sameResponse = await app.fetch(request);
-```
+Data is D1: `db/schema.ts` is the source of truth, `db/migrations/` holds the generated SQL (`void db generate`), and `db/seed.sql` seeds a local database (`void db seed`). `src/server/db.ts` wraps the queries in Effects (`DbError`, `UserNotFound`).
 
-The default `{ fetch(request) }` export follows the Fetchable convention used by deployment integrations. `dist/server/node.js`, emitted by `start: { nodeServer: true }`, is the Node version of the same contract: static `dist/client` (hashed assets immutable), everything else through `handleRequest` with the raw Node request as `nativeEvent`; it also exports `listener`, `createListener`, and `serve` for composing with an existing server.
-
-The server posture is identical to `fullstack` — same build layout (`dist/client` + `dist/server`), same handler export, same boot-time env contract — so the platform recipes in [`fullstack`'s README](../fullstack/README.md#deployment) (Node, Nitro, Cloudflare Workers, Netlify) apply here verbatim (keep `setup` in the `start` block; the non-Node recipes drop `node`).
+Deploying provisions Cloudflare resources and needs a sign-in, so it is a deliberate step: `void connect --platform cloudflare`, then `void secret put SESSION_SECRET`, then `void deploy`. Notes on what is and is not verified are in [docs/void.md](docs/void.md).
 
 ## Desktop app (Tauri v2)
 
