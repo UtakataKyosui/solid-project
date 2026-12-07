@@ -56,8 +56,11 @@ Router) is not one of them, so Void treats it as a plain Void app and
   empty too, and how to seed it is undecided.
 - `favicon.ico` returns 404 under `vp dev`.
 - `npm start` / `nodeServer` are gone: a Node server has no D1.
-- The first request after Vite re-optimizes dependencies in `vp dev` can fail
-  with "lazy() called but no asset manifest is set"; the next one succeeds.
+- Dependencies the dev worker would otherwise find during the first request are
+  listed in `environments.void_worker.optimizeDeps.include` (`vite.config.ts`).
+  A new server-side dependency missing from that list brings back the failing
+  first request (`HEAD_TAG_INVALID`, then "lazy() called but no asset manifest
+  is set"); add it there.
 
 ## Not verified
 
