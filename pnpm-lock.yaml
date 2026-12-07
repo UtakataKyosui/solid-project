@@ -218,6 +218,15 @@ importers:
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
+      '@utakatakyosui/btsu':
+        specifier: ^0.3.0
+        version: 0.3.0
+      '@utakatakyosui/huku':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@utakatakyosui/kurashi':
+        specifier: ^0.3.0
+        version: 0.3.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -1539,6 +1548,22 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@utakatakyosui/btsu@0.3.0':
+    resolution: {integrity: sha512-m04Z57ujNOVu4/k68xXXaJFMDg9no9kWjUU5eq8pTfWdgoI+2lHHoEqA6jGxfbAo4lGe/wktDF8h5s1iuecWcw==}
+    engines: {node: '>=22'}
+
+  '@utakatakyosui/huku@0.2.0':
+    resolution: {integrity: sha512-P4iId1oquQkEo34ehtBxYak/GEvmyddGoJQUO2WuWt6QksL16HSc3wMtL4ZYSagEiluuHCoYk7yo0nsJlE/18g==}
+    engines: {node: '>=22'}
+
+  '@utakatakyosui/kurashi@0.3.0':
+    resolution: {integrity: sha512-a4BLM7bjENV91A5n0aXjAWvgjI+URIzrW/udtAEeMNWT8JLFTWF3qGTKyGXuwcrsJ20TrA+B+1w0mfW13gxJRQ==}
+    engines: {node: '>=22'}
+
+  '@utakatakyosui/utils-core@0.2.0':
+    resolution: {integrity: sha512-9jW88XV6zxQ0OOMzL04P6hAaCyY9LeaJW7sLMUTPCUwPX56NvV+oRztVqP4QsCEF2tGFyWmmH+BE0LtpbNzyPw==}
+    engines: {node: '>=22'}
 
   '@vitest/browser-preview@5.0.1':
     resolution: {integrity: sha512-NagNnZD6A8ccl+pycLWX2b/e9YJtH5NuDUyiiadQjptMRuZVBAB9r9I3itdKm6exxtcl+rOTv2rWt6vu5uOm1A==}
@@ -3647,6 +3672,25 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@utakatakyosui/btsu@0.3.0':
+    dependencies:
+      '@utakatakyosui/utils-core': 0.2.0
+      zod: 4.6.7
+
+  '@utakatakyosui/huku@0.2.0':
+    dependencies:
+      '@utakatakyosui/utils-core': 0.2.0
+      zod: 4.6.7
+
+  '@utakatakyosui/kurashi@0.3.0':
+    dependencies:
+      '@utakatakyosui/utils-core': 0.2.0
+      zod: 4.6.7
+
+  '@utakatakyosui/utils-core@0.2.0':
+    dependencies:
+      zod: 4.6.7
 
   '@vitest/browser-preview@5.0.1(@voidzero-dev/vite-plus-core@1.0.0(@types/node@26.6.6)(jiti@2.7.0)(typescript@7.0.2))(vitest@5.0.1)':
     dependencies:
