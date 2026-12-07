@@ -37,3 +37,5 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
+patchedDependencies:
+  void@1.13.1: patches/void@1.13.1.patch

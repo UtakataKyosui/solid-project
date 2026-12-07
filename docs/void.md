@@ -36,14 +36,20 @@ Router) is not one of them, so Void treats it as a plain Void app and
 
 ## Known limits
 
-- `SESSION_SECRET` is optional in `env.ts`: Void 1.13 fails `vp dev` with
-  "Worker var SESSION_SECRET conflicts with a Cloudflare binding" when a
-  required server key also has a local value. `session.ts` throws on first use
-  instead, and `void deploy` no longer checks that the secret exists.
+- `SESSION_SECRET` is required in `env.ts`, so `void deploy` checks that the
+  remote secret exists. Void 1.13.1 crashes `vp dev` for a required key that
+  also has a local value ("Worker var … conflicts with a Cloudflare binding"),
+  so `patches/void@1.13.1.patch` lets the local value replace the secret
+  placeholder. Drop the patch (and `patchedDependencies`) once Void fixes it;
+  upgrading `void` makes pnpm fail loudly until the patch is re-made.
+- `.env` is gitignored, so a fresh clone or worktree has none: run
+  `pnpm env:init` (`scripts/ensure-env.mjs`), which appends a generated
+  `SESSION_SECRET` when it is missing or blank and never changes an existing
+  value.
 - `vp preview` (production build in workerd) does not read server values from
   `.env` or the shell, so with no default for `SESSION_SECRET` every request
   fails with "SESSION_SECRET is not set". Verified with a temporary schema
-  default: `/`, `/users/1`, `/api/users`, the client JS/CSS and `favicon.ico`
+  default for it: `/`, `/users/1`, `/api/users`, the client JS/CSS and `favicon.ico`
   all return 200, with data from D1 and no render errors.
 - A fresh local D1 is empty (`vp dev` applies migrations, not the seed): run
   `void db seed`. The demo users used to live in code; a deployed D1 starts

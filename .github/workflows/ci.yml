@@ -46,6 +46,8 @@ jobs:
               - 'src/**'
               - 'routes/**'
               - 'db/**'
+              - 'patches/**'
+              - 'scripts/**'
               - 'public/**'
               - 'package.json'
               - 'pnpm-lock.yaml'

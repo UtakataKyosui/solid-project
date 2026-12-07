@@ -1,0 +1,13 @@
+diff --git a/dist/email-cloudflare-B9Fj280G.mjs b/dist/email-cloudflare-B9Fj280G.mjs
+index 4ebbb3f760abc1e568e19d1296a945e7f25f2945..1258efb4a6f6d2ec8fbe91a4d404e10d23286b9e 100644
+--- a/dist/email-cloudflare-B9Fj280G.mjs
++++ b/dist/email-cloudflare-B9Fj280G.mjs
+@@ -79,7 +79,7 @@ function toNativeCloudflareConfig(raw, root) {
+ 	if (!config.worker) throw new Error("Void requires a Cloudflare Worker configuration.");
+ 	for (const [name, value] of Object.entries(values ?? {})) {
+ 		config.worker.env ??= {};
+-		if (Object.hasOwn(config.worker.env, name)) throw new Error(`Worker var ${name} conflicts with a Cloudflare binding of the same name.`);
++		if (Object.hasOwn(config.worker.env, name) && config.worker.env[name]?.type !== "secret") throw new Error(`Worker var ${name} conflicts with a Cloudflare binding of the same name.`);
+ 		config.worker.env[name] = typeof value === "string" ? {
+ 			type: "text",
+ 			value

@@ -10,6 +10,7 @@
     "serve": "vp preview",
     "test": "vp test",
     "lint": "vp lint src",
+    "env:init": "node scripts/ensure-env.mjs",
     "prepare": "vp config && void prepare",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

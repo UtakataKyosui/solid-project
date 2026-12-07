@@ -10,7 +10,7 @@
 - **TanStack Router** owns routing: the file-based route tree under `src/routes` (generated into `src/routeTree.gen.ts` by `@tanstack/router-plugin` — full typesafety for `<Link>`, params, and loaders), navigation, intent-based preloading (hover a link and its loader runs early), and automatic code splitting (each route's component compiles to its own lazy chunk).
 - **TanStack Query** owns the client data cache: route loaders prefetch into it, components read from it with `useQuery`, and everything the server hands back lands in it.
 
-Single-flight crosses all three — through public seams only. No package here patches or wraps another.
+Single-flight crosses all three — through public seams only. None of these three packages patches or wraps another.
 
 ## The Router + Query pairing
 
@@ -59,7 +59,7 @@ This is the reason you see a `pnpm-lock.yaml`. That being said, any package mana
 
 ```bash
 $ npm install # or pnpm install or yarn install
-$ echo "SESSION_SECRET=$(openssl rand -base64 32)" > .env
+$ pnpm env:init # adds a generated SESSION_SECRET to .env when it is missing
 $ npx void db seed --yes # the local D1 starts empty
 ```
 
