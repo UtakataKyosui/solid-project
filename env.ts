@@ -18,6 +18,12 @@ export default defineEnv({
   // `tauri://localhost` (macOS/iOS/Linux) and `http://tauri.localhost`
   // (Windows/Android). Same-origin callers are always admitted.
   ALLOWED_ORIGINS: v.optional(v.string(), ""),
+  // Workers AI credentials for src/server/ai.ts (Cloudflare dashboard: account
+  // ID, and an API token with the "Workers AI" permission). Optional in the
+  // schema for the same Void 1.13 reason as SESSION_SECRET; ai.ts throws on
+  // first use when either is missing.
+  CLOUDFLARE_ACCOUNT_ID: v.optional(v.string()),
+  CLOUDFLARE_API_KEY: v.optional(v.string()),
   VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "Solid App"),
   // Absolute origin of the deployed server (e.g. https://app.example.com)
   // that a static build — the Tauri app — sends server-function calls to.
