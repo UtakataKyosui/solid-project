@@ -10,7 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OutfitsRouteImport } from './routes/outfits'
 import { Route as UsersRouteImport } from './routes/users'
+import { Route as EventsIndexRouteImport } from './routes/events.index'
+import { Route as EventsIdRouteImport } from './routes/events.$id'
+import { Route as ItemsIndexRouteImport } from './routes/items.index'
+import { Route as ItemsIdRouteImport } from './routes/items.$id'
 import { Route as UsersIdRouteImport } from './routes/users.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -18,9 +23,34 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OutfitsRoute = OutfitsRouteImport.update({
+  id: '/outfits',
+  path: '/outfits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsIndexRoute = EventsIndexRouteImport.update({
+  id: '/events/',
+  path: '/events/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsIdRoute = EventsIdRouteImport.update({
+  id: '/events/$id',
+  path: '/events/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ItemsIndexRoute = ItemsIndexRouteImport.update({
+  id: '/items/',
+  path: '/items/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ItemsIdRoute = ItemsIdRouteImport.update({
+  id: '/items/$id',
+  path: '/items/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsersIdRoute = UsersIdRouteImport.update({
@@ -31,31 +61,76 @@ const UsersIdRoute = UsersIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/outfits': typeof OutfitsRoute
   '/users': typeof UsersRouteWithChildren
+  '/events/$id': typeof EventsIdRoute
+  '/items/$id': typeof ItemsIdRoute
   '/users/$id': typeof UsersIdRoute
+  '/events/': typeof EventsIndexRoute
+  '/items/': typeof ItemsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/outfits': typeof OutfitsRoute
   '/users': typeof UsersRouteWithChildren
+  '/events/$id': typeof EventsIdRoute
+  '/items/$id': typeof ItemsIdRoute
   '/users/$id': typeof UsersIdRoute
+  '/events': typeof EventsIndexRoute
+  '/items': typeof ItemsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/outfits': typeof OutfitsRoute
   '/users': typeof UsersRouteWithChildren
+  '/events/$id': typeof EventsIdRoute
+  '/items/$id': typeof ItemsIdRoute
   '/users/$id': typeof UsersIdRoute
+  '/events/': typeof EventsIndexRoute
+  '/items/': typeof ItemsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/users' | '/users/$id'
+  fullPaths:
+    | '/'
+    | '/outfits'
+    | '/users'
+    | '/events/$id'
+    | '/items/$id'
+    | '/users/$id'
+    | '/events/'
+    | '/items/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/users' | '/users/$id'
-  id: '__root__' | '/' | '/users' | '/users/$id'
+  to:
+    | '/'
+    | '/outfits'
+    | '/users'
+    | '/events/$id'
+    | '/items/$id'
+    | '/users/$id'
+    | '/events'
+    | '/items'
+  id:
+    | '__root__'
+    | '/'
+    | '/outfits'
+    | '/users'
+    | '/events/$id'
+    | '/items/$id'
+    | '/users/$id'
+    | '/events/'
+    | '/items/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OutfitsRoute: typeof OutfitsRoute
   UsersRoute: typeof UsersRouteWithChildren
+  EventsIdRoute: typeof EventsIdRoute
+  ItemsIdRoute: typeof ItemsIdRoute
+  EventsIndexRoute: typeof EventsIndexRoute
+  ItemsIndexRoute: typeof ItemsIndexRoute
 }
 
 declare module '@tanstack/solid-router' {
@@ -67,11 +142,46 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/outfits': {
+      id: '/outfits'
+      path: '/outfits'
+      fullPath: '/outfits'
+      preLoaderRoute: typeof OutfitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users': {
       id: '/users'
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/': {
+      id: '/events/'
+      path: '/events'
+      fullPath: '/events/'
+      preLoaderRoute: typeof EventsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$id': {
+      id: '/events/$id'
+      path: '/events/$id'
+      fullPath: '/events/$id'
+      preLoaderRoute: typeof EventsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/items/': {
+      id: '/items/'
+      path: '/items'
+      fullPath: '/items/'
+      preLoaderRoute: typeof ItemsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/items/$id': {
+      id: '/items/$id'
+      path: '/items/$id'
+      fullPath: '/items/$id'
+      preLoaderRoute: typeof ItemsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/users/$id': {
@@ -96,7 +206,12 @@ const UsersRouteWithChildren = UsersRoute._addFileChildren(UsersRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OutfitsRoute: OutfitsRoute,
   UsersRoute: UsersRouteWithChildren,
+  EventsIdRoute: EventsIdRoute,
+  ItemsIdRoute: ItemsIdRoute,
+  EventsIndexRoute: EventsIndexRoute,
+  ItemsIndexRoute: ItemsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

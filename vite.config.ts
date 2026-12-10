@@ -134,7 +134,7 @@ export default defineConfig({
         test: {
           name: "server",
           environment: "node",
-          include: ["src/server/**/*.test.ts"],
+          include: ["src/server/**/*.test.ts", "src/lib/**/*.test.ts"],
           // Inline the framework so the aliases below decide which build
           // loads (externalized modules resolve through node instead).
           server: { deps: { inline: [/@solidjs[+/]web/] } },

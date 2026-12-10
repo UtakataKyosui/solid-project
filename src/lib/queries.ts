@@ -7,12 +7,55 @@ import type { FetchQueryOptions } from "@tanstack/solid-query";
 import { QueryClient, queryOptions } from "@tanstack/solid-query";
 
 import { flightGateSkips, serverQueryFn } from "./flight";
+import {
+  getCategories,
+  getClothes,
+  getItem,
+  getItems,
+  getLocations,
+  type ItemFilter,
+} from "./inventory";
+import { getEvent, getEvents, type EventRange } from "./schedule";
 import { getCurrentUser, getUser, getUsers } from "./users";
+import { getOutfits, getWearStats } from "./wardrobe";
 
 export const usersQuery = () => queryOptions({ queryKey: ["users"], queryFn: () => getUsers() });
 
 export const userQuery = (id: string) =>
   queryOptions({ queryKey: ["users", id], queryFn: () => getUser(id) });
+
+// Things, clothes and events. The first key segment is the domain a mutation
+// names in `reload({ revalidate })` (src/lib/inventory.ts and friends), so keep
+// them in step: "items", "locations", "categories", "outfits", "wear-stats",
+// "events".
+// An absent filter or range is `{}`, never `undefined`: server function
+// arguments are sent as JSON, and the client refuses a bare `undefined`.
+export const itemsQuery = (filter: ItemFilter = {}) =>
+  queryOptions({ queryKey: ["items", "list", filter], queryFn: () => getItems(filter) });
+
+export const itemQuery = (id: string) =>
+  queryOptions({ queryKey: ["items", "detail", id], queryFn: () => getItem(id) });
+
+export const clothesQuery = () =>
+  queryOptions({ queryKey: ["items", "clothes"], queryFn: () => getClothes() });
+
+export const locationsQuery = () =>
+  queryOptions({ queryKey: ["locations"], queryFn: () => getLocations() });
+
+export const categoriesQuery = () =>
+  queryOptions({ queryKey: ["categories"], queryFn: () => getCategories() });
+
+export const outfitsQuery = () =>
+  queryOptions({ queryKey: ["outfits"], queryFn: () => getOutfits() });
+
+export const wearStatsQuery = () =>
+  queryOptions({ queryKey: ["wear-stats"], queryFn: () => getWearStats() });
+
+export const eventsQuery = (range: EventRange = {}) =>
+  queryOptions({ queryKey: ["events", "list", range], queryFn: () => getEvents(range) });
+
+export const eventQuery = (id: string) =>
+  queryOptions({ queryKey: ["events", "detail", id], queryFn: () => getEvent(id) });
 
 // The session read is component-owned: no route prefetches it, because it
 // is shell state every page shows rather than any page's data. That puts

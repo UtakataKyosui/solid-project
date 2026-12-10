@@ -201,6 +201,24 @@ export const listItems = (userId: string, filter: ItemFilter = {}) =>
       .orderBy(desc(items.updatedAt)),
   );
 
+/** The items that have clothing details (服), with them; discarded ones are left out. */
+export const listClothes = (userId: string) =>
+  query(() =>
+    db
+      .select({ item: items, clothing: clothes })
+      .from(items)
+      .innerJoin(clothes, eq(clothes.itemId, items.id))
+      .where(and(eq(items.userId, userId), ne(items.status, "discarded")))
+      .orderBy(desc(items.updatedAt)),
+  ).pipe(
+    Effect.map((rows) =>
+      rows.map(({ item, clothing }): Item & { clothing: Clothing } => ({
+        ...item,
+        clothing: withoutItemId(clothing),
+      })),
+    ),
+  );
+
 export const getItem = Effect.fn("getItem")(function* (userId: string, id: string) {
   const { item, clothing } = yield* query(() =>
     db

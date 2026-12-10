@@ -17,6 +17,7 @@ import {
   createTag,
   discardItem,
   getItem,
+  listClothes,
   listItems,
   setItemTags,
   updateItem,
@@ -132,6 +133,20 @@ describe("items", () => {
       gone.id,
     ]);
     expect(await run(getItem("u1", gone.id))).toMatchObject({ status: "discarded" });
+  });
+
+  it("lists clothes: items with clothing details, not discarded", async () => {
+    const shirt = await run(createItem("u1", { name: "shirt", clothing: { color: "白" } }));
+    const old = await run(createItem("u1", { name: "old", clothing: {} }));
+    await run(createItem("u1", { name: "kettle" }));
+    await run(createItem("u2", { name: "theirs", clothing: {} }));
+    await run(discardItem("u1", old.id));
+
+    const clothes = await run(listClothes("u1"));
+
+    expect(clothes.map((c) => c.id)).toEqual([shirt.id]);
+    expect(clothes[0]).toMatchObject({ name: "shirt", clothing: { color: "白", season: null } });
+    expect(clothes[0]?.clothing).not.toHaveProperty("itemId");
   });
 
   it("filters by location", async () => {
