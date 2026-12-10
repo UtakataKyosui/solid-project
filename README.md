@@ -80,6 +80,8 @@ Builds the client assets and the Cloudflare Worker (`.cloudflare/output`). Tauri
 
 ### `npm run serve`
 
+Passkeys work on plain `http://localhost`. To test them over HTTPS (another hostname, a phone on the LAN), start with `HTTPS=1` — `pnpm dev:https`, or `HTTPS=1 vp build && HTTPS=1 vp preview` — and `vite-plugin-mkcert` serves a locally trusted certificate (it downloads [mkcert](https://github.com/FiloSottile/mkcert) and installs its local CA on first use; pass your own binary with the plugin's `mkcertPath` if GitHub is blocked). `HTTPS_HOSTS=app.test,192.168.0.5` adds names to the certificate. Note that `vp dev` does not hydrate the client yet (see docs/void.md), so click-through testing needs `vp preview`.
+
 `vp preview` runs the production Worker build locally in workerd. Auth needs `BETTER_AUTH_SECRET` there (put it in `.env`: `echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env`); `vp dev` uses a built-in dev secret.
 
 ### `npm test`

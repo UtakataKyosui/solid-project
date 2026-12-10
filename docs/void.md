@@ -102,6 +102,9 @@ from a local machine first:
   `void db seed`. The demo users used to live in code; a deployed D1 starts
   empty too, and how to seed it is undecided.
 - `favicon.ico` returns 404 under `vp dev`.
+- `vp dev` serves the SSR HTML but 404s the client modules (`/src/App.tsx`,
+  `/src/Document.tsx`), so the page never hydrates and buttons do nothing; use
+  `vp build && vp preview` to click through the app. Not caused by auth.
 - `npm start` / `nodeServer` are gone: a Node server has no D1.
 - The first request after Vite re-optimizes dependencies in `vp dev` can fail
   with "lazy() called but no asset manifest is set"; the next one succeeds.

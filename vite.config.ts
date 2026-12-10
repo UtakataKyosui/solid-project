@@ -4,6 +4,7 @@ import { fileRoutes } from "filesystem-routing/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import mkcert from "vite-plugin-mkcert";
 import { voidSolid } from "./plugins/void-solid";
 
 // The Tauri CLI sets TAURI_ENV_* variables for `beforeDevCommand` /
@@ -20,6 +21,13 @@ const tauriDevHost = process.env.TAURI_DEV_HOST;
 // without it; `voidSolid({ void: false })` then stubs the Workers-only modules
 // `void/env`, `void/db`, `void/auth` and `@schema`.
 const useVoid = !isTauri && !process.env.VITEST;
+// `HTTPS=1 vp dev` / `HTTPS=1 vp preview` serve over HTTPS with a locally
+// trusted certificate from mkcert (vite-plugin-mkcert downloads the binary and
+// installs its local CA on first use). Passkeys already work on plain
+// http://localhost; this is for testing them on another hostname or device.
+// `HTTPS_HOSTS=app.test,192.168.0.5` adds names to the certificate.
+const useHttps = !!process.env.HTTPS && !isTauri && !process.env.VITEST;
+const httpsHosts = process.env.HTTPS_HOSTS?.split(",").map((host: string) => host.trim());
 
 export default defineConfig({
   // Keep Rust/Tauri CLI output visible in the shared terminal.
@@ -78,6 +86,7 @@ export default defineConfig({
       },
     }),
     tailwindcss(),
+    ...(useHttps ? [mkcert({ hosts: httpsHosts })] : []),
     // API routes only — TanStack owns src/routes, so the file-system router
     // scans src/api instead and mounts every module under /api.
     fileRoutes({
