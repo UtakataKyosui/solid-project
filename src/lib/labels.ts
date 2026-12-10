@@ -2,10 +2,11 @@
 import type { ItemStatus, Season } from "./inventory";
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
-  in_use: "使用中",
-  stored: "保管中",
+  active: "使用中",
   lent: "貸出中",
-  discarded: "処分済み",
+  lost: "紛失",
+  archived: "保管（非表示）",
+  disposed: "処分済み",
 };
 
 export const SEASON_LABELS: Record<Season, string> = {
@@ -16,6 +17,8 @@ export const SEASON_LABELS: Record<Season, string> = {
 };
 
 export const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
+/** What the edit form offers: lending needs a loan record, so `lent` is not a manual choice. */
+export const EDITABLE_STATUSES = STATUSES.filter((status) => status !== "lent");
 export const SEASONS = Object.keys(SEASON_LABELS) as Season[];
 
 export const isStatus = (value: unknown): value is ItemStatus =>

@@ -84,10 +84,18 @@ export const items = sqliteTable(
     categoryId: text("category_id").references(() => categories.id, { onDelete: "set null" }),
     locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
     quantity: integer("quantity").notNull().default(1),
-    // `discarded` is the soft delete: wear logs and history stay readable.
-    status: text("status", { enum: ["in_use", "stored", "lent", "discarded"] })
+    // The vocabulary is @utakatakyosui/btsu's ITEM_STATUSES (kept literal here:
+    // drizzle-kit loads this file as CJS and cannot import an ESM-only
+    // package; src/server/inventory.test.ts checks the two stay equal).
+    // `disposed` is the soft delete: wear logs and history stay readable.
+    //
+    // The column default is still the old 'in_use' (not in the vocabulary):
+    // SQLite cannot alter a default, so changing it makes drizzle rebuild the
+    // table, and on D1 dropping `items` cascades into clothes, item_tags and
+    // wear_logs. createItem always sets the status, so it is never used.
+    status: text("status", { enum: ["active", "lent", "lost", "disposed", "archived"] })
       .notNull()
-      .default("in_use"),
+      .default("in_use" as never),
     price: integer("price"), // yen, no fractions
     purchasedAt: text("purchased_at"), // YYYY-MM-DD
     photoKey: text("photo_key"), // object-storage key, not the image itself

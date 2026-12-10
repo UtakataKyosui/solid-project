@@ -24,8 +24,11 @@ failures are tagged errors (`NotFound`, `InvalidInput`, `DbError`), handled with
   `null` clears a nullable one.
 - **Atomic writes.** Operations that touch several tables use one D1 batch
   (`batch` in `query.ts`); D1 has no interactive transactions.
-- **Soft delete.** Items are discarded with `status: "discarded"` (hidden from
-  `listItems` by default). Outfits and events are deleted for real; their links
+- **Status** uses `@utakatakyosui/btsu`'s vocabulary (`active`, `lent`, `lost`,
+  `disposed`, `archived`) and its `canTransition` rules; `lent` needs a loan
+  record, which the app does not keep yet, so it is not set by a plain edit.
+- **Soft delete.** Items are disposed with `status: "disposed"` (hidden from
+  `listItems` by default; terminal in btsu). Outfits and events are deleted for real; their links
   go with them (cascade).
 - **Time.** Timestamps are UTC ISO-8601 strings; `schedule.ts` normalizes input
   (offsets included) so range filters are plain string comparisons. Days are

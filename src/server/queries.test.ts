@@ -69,7 +69,7 @@ describe("items", () => {
       name: "白シャツ",
       userId: "u1",
       quantity: 1,
-      status: "in_use",
+      status: "active",
       locationId: closet.id,
       price: 5900,
       clothing: { season: "spring_autumn", color: "白", size: "M", brand: null },
@@ -123,19 +123,47 @@ describe("items", () => {
     expect(await run(updateItem("u1", item.id, {}))).toMatchObject({ name: "コート" });
   });
 
-  it("hides discarded items from the default list but keeps them", async () => {
+  it("hides disposed items from the default list but keeps them", async () => {
     const keep = await run(createItem("u1", { name: "keep" }));
     const gone = await run(createItem("u1", { name: "gone" }));
     await run(discardItem("u1", gone.id));
 
     expect((await run(listItems("u1"))).map((i) => i.id)).toEqual([keep.id]);
-    expect((await run(listItems("u1", { status: "discarded" }))).map((i) => i.id)).toEqual([
+    expect((await run(listItems("u1", { status: "disposed" }))).map((i) => i.id)).toEqual([
       gone.id,
     ]);
-    expect(await run(getItem("u1", gone.id))).toMatchObject({ status: "discarded" });
+    expect(await run(getItem("u1", gone.id))).toMatchObject({ status: "disposed" });
   });
 
-  it("lists clothes: items with clothing details, not discarded", async () => {
+  it("changes status along btsu's transitions only", async () => {
+    const item = await run(createItem("u1", { name: "傘" }));
+    expect(item.status).toBe("active");
+
+    expect(await run(updateItem("u1", item.id, { status: "lost" }))).toMatchObject({
+      status: "lost",
+    });
+    expect(await run(updateItem("u1", item.id, { status: "active" }))).toMatchObject({
+      status: "active",
+    });
+    // Same status is a no-op, not an error.
+    await run(updateItem("u1", item.id, { status: "active" }));
+    // Lending needs a loan record: not a plain edit, in either direction.
+    expect(await failure(updateItem("u1", item.id, { status: "lent" }))).toMatchObject({
+      _tag: "InvalidInput",
+    });
+    expect(await failure(createItem("u1", { name: "x", status: "lent" }))).toMatchObject({
+      _tag: "InvalidInput",
+    });
+
+    // `disposed` is terminal.
+    await run(discardItem("u1", item.id));
+    expect(await failure(updateItem("u1", item.id, { status: "active" }))).toMatchObject({
+      _tag: "InvalidInput",
+    });
+    await run(discardItem("u1", item.id)); // already disposed: still fine
+  });
+
+  it("lists clothes: items with clothing details, not disposed", async () => {
     const shirt = await run(createItem("u1", { name: "shirt", clothing: { color: "白" } }));
     const old = await run(createItem("u1", { name: "old", clothing: {} }));
     await run(createItem("u1", { name: "kettle" }));
@@ -384,5 +412,13 @@ describe("date-only values", () => {
       },
     );
     await run(logWear("u1", { itemId: item.id, wornOn: "2028-02-29" }));
+  });
+});
+
+describe("status vocabulary", () => {
+  it("is btsu's ITEM_STATUSES", async () => {
+    const { ITEM_STATUSES } = await import("@utakatakyosui/btsu/models");
+    const { items } = await import("@schema");
+    expect([...(items.status.enumValues ?? [])]).toEqual([...ITEM_STATUSES]);
   });
 });

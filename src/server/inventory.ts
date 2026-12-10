@@ -3,10 +3,13 @@
 // Effect scoped by `userId`; see query.ts for the shared errors and helpers.
 //
 // Writes that touch several tables (an item and its clothing row, an item's
-// tags) go through one D1 batch, so they apply atomically. `status:
-// "discarded"` is the soft delete: the row stays, so wear logs and history
+// tags) go through one D1 batch, so they apply atomically. Statuses are
+// @utakatakyosui/btsu's (ITEM_STATUSES, canTransition); `status:
+// "disposed"` is the soft delete: the row stays, so wear logs and history
 // remain readable, and `listItems` hides it unless asked for.
 import "server-only";
+import { canTransition } from "@utakatakyosui/btsu/core";
+import { ITEM_STATUSES } from "@utakatakyosui/btsu/models";
 import { categories, clothes, itemTags, items, locations, tags } from "@schema";
 import { Effect, Schema } from "effect";
 import { and, db, desc, eq, inArray, ne } from "void/db";
@@ -16,6 +19,7 @@ import {
   DateOnly,
   firstOrNotFound,
   insertChunks,
+  InvalidInput,
   newId,
   query,
   requireOwned,
@@ -32,7 +36,7 @@ export type Tag = typeof tags.$inferSelect;
 
 // --- Input schemas ----------------------------------------------------------
 
-const ItemStatus = Schema.Literals(["in_use", "stored", "lent", "discarded"]);
+const ItemStatus = Schema.Literals(ITEM_STATUSES);
 const Season = Schema.Literals(["spring_autumn", "summer", "winter", "all"]);
 const nullable = <S extends Schema.Constraint>(schema: S) => Schema.optional(Schema.NullOr(schema));
 
@@ -179,7 +183,7 @@ export const createTag = Effect.fn("createTag")(function* (userId: string, input
 // --- Items ------------------------------------------------------------------
 
 export interface ItemFilter {
-  /** Defaults to everything except `discarded`. */
+  /** Defaults to everything except `disposed`. */
   status?: Item["status"];
   categoryId?: string;
   locationId?: string;
@@ -193,7 +197,7 @@ export const listItems = (userId: string, filter: ItemFilter = {}) =>
       .where(
         and(
           eq(items.userId, userId),
-          filter.status ? eq(items.status, filter.status) : ne(items.status, "discarded"),
+          filter.status ? eq(items.status, filter.status) : ne(items.status, "disposed"),
           filter.categoryId ? eq(items.categoryId, filter.categoryId) : undefined,
           filter.locationId ? eq(items.locationId, filter.locationId) : undefined,
         ),
@@ -201,14 +205,14 @@ export const listItems = (userId: string, filter: ItemFilter = {}) =>
       .orderBy(desc(items.updatedAt)),
   );
 
-/** The items that have clothing details (服), with them; discarded ones are left out. */
+/** The items that have clothing details (服), with them; disposed ones are left out. */
 export const listClothes = (userId: string) =>
   query(() =>
     db
       .select({ item: items, clothing: clothes })
       .from(items)
       .innerJoin(clothes, eq(clothes.itemId, items.id))
-      .where(and(eq(items.userId, userId), ne(items.status, "discarded")))
+      .where(and(eq(items.userId, userId), ne(items.status, "disposed")))
       .orderBy(desc(items.updatedAt)),
   ).pipe(
     Effect.map((rows) =>
@@ -243,6 +247,10 @@ const withoutItemId = ({ itemId: _itemId, ...rest }: typeof clothes.$inferSelect
 
 export const createItem = Effect.fn("createItem")(function* (userId: string, input: unknown) {
   const data = yield* decodeNewItem(input);
+  // Lending is its own operation in btsu (it needs a loan record); not here.
+  if (data.status === "lent") {
+    return yield* new InvalidInput({ reason: "status: a new item cannot be lent" });
+  }
   yield* ownedCategory(userId, [data.categoryId]);
   yield* ownedLocation(userId, [data.locationId]);
 
@@ -256,7 +264,7 @@ export const createItem = Effect.fn("createItem")(function* (userId: string, inp
       categoryId: data.categoryId ?? null,
       locationId: data.locationId ?? null,
       quantity: data.quantity ?? 1,
-      status: data.status ?? "in_use",
+      status: data.status ?? "active",
       price: data.price ?? null,
       purchasedAt: data.purchasedAt ?? null,
       photoKey: data.photoKey ?? null,
@@ -270,6 +278,30 @@ export const createItem = Effect.fn("createItem")(function* (userId: string, inp
   return yield* getItem(userId, id);
 });
 
+/**
+ * Status changes follow btsu's ALLOWED_TRANSITIONS (`disposed` is terminal).
+ * Lending needs a loan record, which this app does not keep yet, so `lent` is
+ * neither entered nor left through a plain edit.
+ */
+const requireTransition = Effect.fn("requireTransition")(function* (
+  userId: string,
+  id: string,
+  to: Item["status"],
+) {
+  const [row] = yield* query(() =>
+    db
+      .select({ status: items.status })
+      .from(items)
+      .where(and(eq(items.userId, userId), eq(items.id, id)))
+      .limit(1),
+  );
+  const from = row?.status;
+  if (from === undefined || from === to) return;
+  if (to === "lent" || from === "lent" || !canTransition(from, to)) {
+    return yield* new InvalidInput({ reason: `status: cannot change from ${from} to ${to}` });
+  }
+});
+
 /** Applies the fields that are present; `null` clears a nullable field. */
 export const updateItem = Effect.fn("updateItem")(function* (
   userId: string,
@@ -278,6 +310,7 @@ export const updateItem = Effect.fn("updateItem")(function* (
 ) {
   const { clothing, ...patch } = yield* decodeItemPatch(input);
   yield* requireItems(userId, [id]);
+  if (patch.status !== undefined) yield* requireTransition(userId, id, patch.status);
   yield* ownedCategory(userId, [patch.categoryId]);
   yield* ownedLocation(userId, [patch.locationId]);
 
@@ -302,7 +335,7 @@ export const updateItem = Effect.fn("updateItem")(function* (
 
 /** The soft delete: the item stays for history but leaves the default lists. */
 export const discardItem = (userId: string, id: string) =>
-  updateItem(userId, id, { status: "discarded" });
+  updateItem(userId, id, { status: "disposed" });
 
 /** Replaces the item's tags with exactly `tagIds`. */
 export const setItemTags = Effect.fn("setItemTags")(function* (

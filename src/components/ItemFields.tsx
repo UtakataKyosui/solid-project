@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 
-import { SEASON_LABELS, SEASONS, STATUS_LABELS, STATUSES, pathLabel } from "../lib/labels";
+import { SEASON_LABELS, SEASONS, EDITABLE_STATUSES, STATUS_LABELS, pathLabel } from "../lib/labels";
 import type { Category, Clothing, Item, Location } from "../lib/inventory";
 import { Field } from "./Field";
 import { Input } from "./ui/input";
@@ -73,7 +73,7 @@ export function ItemFields(props: {
       {props.withStatus && (
         <Field label="状態">
           <Select name="status">
-            <For each={STATUSES}>
+            <For each={EDITABLE_STATUSES}>
               {(status) => (
                 <option value={status} selected={props.item?.status === status}>
                   {STATUS_LABELS[status]}

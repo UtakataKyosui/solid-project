@@ -76,7 +76,7 @@ function ItemDetail() {
               .join(" ・ ") || "場所・カテゴリ未設定"}
           </p>
         </div>
-        <Badge variant={item.data.status === "discarded" ? "secondary" : "default"}>
+        <Badge variant={item.data.status === "disposed" ? "secondary" : "default"}>
           {STATUS_LABELS[item.data.status]}
         </Badge>
       </header>
@@ -151,7 +151,7 @@ function ItemDetail() {
               <Button type="submit" disabled={edit.isPending}>
                 保存
               </Button>
-              <Show when={item.data.status !== "discarded"}>
+              <Show when={item.data.status !== "disposed"}>
                 <Button
                   type="button"
                   variant="destructive"

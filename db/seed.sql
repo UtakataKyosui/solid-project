@@ -15,9 +15,9 @@ INSERT INTO categories (id, user_id, parent_id, kind, name) VALUES
   ('cat-gadget', '1', NULL, 'item', 'ガジェット');
 
 INSERT INTO items (id, user_id, name, category_id, location_id, quantity, status, price, purchased_at, created_at, updated_at) VALUES
-  ('item-shirt', '1', '白いオックスフォードシャツ', 'cat-tops', 'loc-closet', 1, 'in_use', 5900, '2026-04-01', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
-  ('item-chinos', '1', 'ベージュのチノパン', 'cat-bottoms', 'loc-closet', 1, 'in_use', 7900, '2026-04-01', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
-  ('item-charger', '1', 'モバイルバッテリー', 'cat-gadget', 'loc-living', 1, 'stored', 3980, '2026-06-15', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
+  ('item-shirt', '1', '白いオックスフォードシャツ', 'cat-tops', 'loc-closet', 1, 'active', 5900, '2026-04-01', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
+  ('item-chinos', '1', 'ベージュのチノパン', 'cat-bottoms', 'loc-closet', 1, 'active', 7900, '2026-04-01', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
+  ('item-charger', '1', 'モバイルバッテリー', 'cat-gadget', 'loc-living', 1, 'active', 3980, '2026-06-15', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
 
 INSERT INTO clothes (item_id, season, color, size, brand) VALUES
   ('item-shirt', 'spring_autumn', '白', 'M', NULL),

@@ -34,7 +34,9 @@ export type {
   Location,
 } from "../server/inventory";
 
-export type ItemStatus = "in_use" | "stored" | "lent" | "discarded";
+import type { ItemStatus } from "@utakatakyosui/btsu/models";
+
+export type { ItemStatus };
 export type Season = "spring_autumn" | "summer" | "winter" | "all";
 
 export interface ClothingInput {
