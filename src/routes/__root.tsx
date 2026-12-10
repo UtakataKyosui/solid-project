@@ -1,5 +1,6 @@
 import { HeadContent, Link, Outlet, createRootRouteWithContext } from "@tanstack/solid-router";
 
+import { AuthNav } from "../components/AuthNav";
 import type { RouterContext } from "../router";
 
 // The root route: the site-wide layout every route renders inside, plus the
@@ -17,6 +18,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         <Link to="/outfits">コーディネート</Link>
         <Link to="/events">予定</Link>
         <Link to="/users">Users</Link>
+        <AuthNav />
       </nav>
       <Outlet />
     </>
