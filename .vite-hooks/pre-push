@@ -1,0 +1,4 @@
+# Stops the push when the Cloudflare deploy config would make `void deploy`
+# fail in CI (see scripts/check-deploy-config.mjs). Bypass once with
+# `git push --no-verify` only if you know why.
+node scripts/check-deploy-config.mjs

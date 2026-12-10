@@ -64,6 +64,19 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
 
+  # Fails fast when the Cloudflare deploy config would make `void deploy` stop
+  # on an existing Worker (routes / workers_dev / preview_urls not stated).
+  deploy-config:
+    name: Deploy config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/check-deploy-config.mjs
+
   web:
     name: Web (check / test / build)
     needs: changes
@@ -231,7 +244,7 @@ jobs:
   # that had something to do passed (skipped jobs count as passed).
   ci-ok:
     name: CI result
-    needs: [changes, web, rust, desktop, android, ios]
+    needs: [changes, deploy-config, web, rust, desktop, android, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

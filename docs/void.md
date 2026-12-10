@@ -89,6 +89,18 @@ from a local machine first:
    workflow uses the `production` environment, which can hold these and add
    required reviewers.
 
+### "dashboard-managed routes or visibility" error
+
+`void deploy` to an existing Worker stops with this message when the config does
+not state `routes`, `workers_dev` and `preview_urls`: Void then tries to keep the
+live values, and the record of them sits only in the git-ignored
+`.void-wrangler.jsonc`, which a fresh CI checkout lacks. `void.config.ts` states
+all three in its `cloudflare` block (`workers_dev: true`, `preview_urls: true`,
+`routes: []`); change them there if the Worker's exposure changes (a custom
+domain goes into `routes`, or `[]` would detach it). `void.lock.json` mirrors that
+block and is rewritten by `void prepare` (Node 24.22+). `scripts/check-deploy-config.mjs`
+checks this in CI (`Deploy config` job) and in the `pre-push` hook.
+
 ## Known limits
 
 - `vp preview` (production build in workerd) needs `BETTER_AUTH_SECRET` in the
