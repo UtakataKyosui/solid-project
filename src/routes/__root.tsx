@@ -11,7 +11,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: () => (
     <>
       <HeadContent />
-      <nav class="site-nav">
+      <nav class="mx-auto flex max-w-md items-center gap-4 border-b px-6 py-3 text-sm font-medium">
         <Link to="/">Home</Link>
         <Link to="/users">Users</Link>
       </nav>
