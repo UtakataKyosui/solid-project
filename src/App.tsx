@@ -1,5 +1,5 @@
 import { isServer } from "@solidjs/web";
-import * as serverFunctions from "@solidjs/web/server-functions";
+import { configureServerFunctionsClient } from "@solidjs/web/server-functions/client";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { RouterProvider } from "@tanstack/solid-router";
 
@@ -20,14 +20,16 @@ const queryClient = createQueryClient();
 // mutation requests carry this cache's inventory so the server can skip what
 // the client already holds. Client-only — this module also evaluates on the
 // server (the graph is shared with setup.tsx), where there is no transport to
-// configure. The namespace import keeps the unused binding unchecked there.
+// configure. The explicit `/client` entry matters: the bare
+// `@solidjs/web/server-functions` resolves to the server build in SSR/worker
+// bundles, which has no `configureServerFunctionsClient` export.
 //
 // A static build served from elsewhere — the Tauri app, whose webview origin
 // is tauri://localhost — targets the deployed server by absolute URL
 // (VITE_SERVER_URL); that server must list the webview origin in its
 // ALLOWED_ORIGINS (see src/server-config.ts).
 if (!isServer) {
-  serverFunctions.configureServerFunctionsClient({
+  configureServerFunctionsClient({
     ...(import.meta.env.VITE_SERVER_URL && {
       endpoint: new URL("/_server", import.meta.env.VITE_SERVER_URL).href,
     }),
