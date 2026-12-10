@@ -17,6 +17,8 @@ describe("safeRedirect", () => {
       "//evil.test",
       "/\\evil.test",
       "https://evil.test",
+      "/\t/evil.test",
+      "/\n/evil.test",
     ]) {
       expect(safeRedirect(bad)).toBe("/");
     }
