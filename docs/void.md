@@ -43,6 +43,29 @@ Router) is not one of them, so Void treats it as a plain Void app and
   `vite/client` type lookup, so it is not used.
 - `pnpm-workspace.yaml` allows the `esbuild` and `workerd` build scripts.
 
+## Deploying
+
+`.github/workflows/deploy.yml` runs `void deploy --platform cloudflare` on
+`main` after CI succeeds (and on manual dispatch). It needs a one-time setup
+from a local machine first:
+
+1. `pnpm exec void connect --platform cloudflare` — signs in through the
+   browser and saves the account.
+2. `pnpm exec void secret put SESSION_SECRET` (`openssl rand -base64 32`),
+   and `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_KEY` for `/api/chat`, plus
+   `ALLOWED_ORIGINS` for the Tauri builds. `void deploy` does not check these
+   (they are optional in `env.ts`).
+3. `pnpm exec void deploy --platform cloudflare` — creates the Worker and the
+   D1 database and applies `db/migrations/`. Commit the generated
+   `void.lock.json` (and `void.config.ts` changes): CI reads the resource IDs
+   from it, and without it a CI run would provision a second Worker.
+4. Seed the empty D1 if the demo users are wanted (`void db seed`).
+5. In the GitHub repository: secret `CLOUDFLARE_API_TOKEN` (Workers Editor, plus
+   access to D1), secret `CLOUDFLARE_ACCOUNT_ID` when the token reaches several
+   accounts, and optional variables `VITE_APP_NAME` / `VITE_SERVER_URL`. The
+   workflow uses the `production` environment, which can hold these and add
+   required reviewers.
+
 ## Known limits
 
 - `SESSION_SECRET` is optional in `env.ts`: Void 1.13 fails `vp dev` with
@@ -69,8 +92,8 @@ Router) is not one of them, so Void treats it as a plain Void app and
   (~760 kB gzip) because of `@mastra/core`; check it against the plan's
   Worker size limit before deploying.
 
-- A real deploy (`void connect`, `void secret put`, `void deploy`) has not
-  been run.
+- A real deploy (`void connect`, `void secret put`, `void deploy`) and the
+  `deploy.yml` workflow have not been run.
 - Browser hydration of the production build (only the HTML and asset
   responses were checked).
 - Mutations (`login`, `renameUser`) against D1 and the CSRF/CORS path for the
