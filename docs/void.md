@@ -69,8 +69,17 @@ Router) is not one of them, so Void treats it as a plain Void app and
 ## Deploying
 
 `.github/workflows/deploy.yml` runs `void deploy --platform cloudflare` on
-`main` after CI succeeds (and on manual dispatch). It needs a one-time setup
-from a local machine first:
+`main` after CI succeeds (and on manual dispatch).
+
+The `cloudflare` section in `void.config.ts` explicitly declares `routes: []`,
+`workers_dev: true`, and `preview_urls: true`: this app uses workers.dev without
+custom routes, and Void uses version preview URLs for staged readiness checks.
+Keep routes and visibility in this config rather than only in the dashboard;
+otherwise Void can stop with "dashboard-managed routes or visibility" before
+uploading. If adding a custom domain or changing visibility, update these
+values to match the intended Cloudflare settings before deploying.
+
+It needs a one-time setup from a local machine first:
 
 1. `pnpm exec void connect --platform cloudflare` — signs in through the
    browser and saves the account.
