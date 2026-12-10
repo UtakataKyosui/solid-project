@@ -57,6 +57,19 @@ export const getCurrentUser = GET(async () => {
 // whatever a key matches beyond the shipped payload. A mutation that
 // declares nothing keeps the unscoped behavior: rerun the page's loaders,
 // ship everything they produce.
+// A session change also changes whose data every user-scoped query holds
+// (src/lib/queries.ts keys them by domain only), so sweep them all: otherwise
+// the next user would see the previous one's cached items for the stale window.
+const SESSION_SCOPED = [
+  "current-user",
+  "items",
+  "locations",
+  "categories",
+  "outfits",
+  "wear-stats",
+  "events",
+];
+
 export async function login(id: string) {
   "use server";
   await Effect.runPromise(
@@ -65,13 +78,13 @@ export async function login(id: string) {
       yield* setSession({ userId: id });
     }).pipe(Effect.mapError((e) => new Error(e.message))),
   );
-  return reload({ revalidate: "current-user" });
+  return reload({ revalidate: SESSION_SCOPED });
 }
 
 export async function logout() {
   "use server";
   await Effect.runPromise(clearSession);
-  return reload({ revalidate: "current-user" });
+  return reload({ revalidate: SESSION_SCOPED });
 }
 
 export async function renameUser(input: { id: string; name: string }) {
