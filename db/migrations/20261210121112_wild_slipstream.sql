@@ -1,3 +1,5 @@
+-- void:allow-destructive
+-- Only RENAME COLUMN (data-preserving) trips the destructive check here.
 ALTER TABLE `clothes` RENAME COLUMN "care_note" TO "notes";--> statement-breakpoint
 ALTER TABLE `items` RENAME COLUMN "notes" TO "description";--> statement-breakpoint
 ALTER TABLE `items` ADD `unit` text;--> statement-breakpoint
