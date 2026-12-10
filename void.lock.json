@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "source": {
+    "name": "solid-project"
+  },
+  "resolved": {
+    "account_id": "a5fe722b1d3ed1cb2dd9665abafcd39e",
+    "compatibility_date": "2026-03-24",
+    "name": "solid-project",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "solid-project-db",
+        "database_id": "f0940cda-13e8-4f2e-9de5-02009c619214",
+        "migrations_dir": "./db/migrations"
+      }
+    ]
+  },
+  "text": "{\n  \"account_id\": \"a5fe722b1d3ed1cb2dd9665abafcd39e\",\n  \"compatibility_date\": \"2026-03-24\",\n  \"name\": \"solid-project\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"solid-project-db\",\n      \"database_id\": \"f0940cda-13e8-4f2e-9de5-02009c619214\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ]\n}\n"
+}
