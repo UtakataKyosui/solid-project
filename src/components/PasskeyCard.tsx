@@ -1,3 +1,4 @@
+import { isServer } from "@solidjs/web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Loading, Show } from "solid-js";
 
@@ -120,6 +121,9 @@ function Passkeys(props: { name: string }) {
   const queryClient = useQueryClient();
   const passkeys = useQuery(() => ({
     queryKey: ["passkeys"],
+    // Browser-only: the auth client calls /api/auth over fetch and carries no
+    // cookie during SSR, so the list is fetched after hydration.
+    enabled: !isServer,
     queryFn: async () => unwrap(await authClient.passkey.listUserPasskeys()),
   }));
 
