@@ -31,11 +31,17 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: ./.github/actions/setup
       - run: pnpm exec void prepare
+      # Client values baked into the bundle at build time. An unset variable
+      # must stay unset (an empty string is not the schema default).
+      - name: Export client env
+        run: |
+          [ -z "$VITE_APP_NAME" ] || echo "VITE_APP_NAME=$VITE_APP_NAME" >> "$GITHUB_ENV"
+          [ -z "$VITE_SERVER_URL" ] || echo "VITE_SERVER_URL=$VITE_SERVER_URL" >> "$GITHUB_ENV"
+        env:
+          VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
       - name: Deploy
         run: pnpm exec void deploy --platform cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Client values baked into the bundle at build time.
-          VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
-          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
