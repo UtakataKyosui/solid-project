@@ -3,10 +3,13 @@ import { createFileRoute } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 
 import Counter from "../components/Counter";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Label } from "../components/ui/label";
 import NativeInfo from "../components/NativeInfo";
 import { currentUserQuery, prefetch, usersQuery } from "../lib/queries";
 import { login, logout } from "../lib/users";
-import logo from "../logo.svg";
 
 // The loader as a prefetch hint: it *starts* these queries as navigation
 // begins (and on link hover, via the router's intent preloading) without
@@ -40,54 +43,84 @@ function Home() {
   const logoutAction = useMutation(() => ({ mutationFn: () => logout() }));
 
   return (
-    <main>
-      <img src={logo} class="logo" alt="Solid logo" />
-      <h1>Hello Solid!</h1>
-      <Counter />
+    <main class="mx-auto flex max-w-md flex-col gap-4 p-6">
+      <header class="flex items-center justify-between">
+        <h1 class="text-2xl font-semibold">Hello Solid!</h1>
+        <Badge variant={me.data ? "default" : "secondary"}>{me.data ? "Signed in" : "Guest"}</Badge>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Counter</CardTitle>
+          <CardDescription>Solid の Signal によるカウンター</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Counter />
+        </CardContent>
+      </Card>
+
       <NativeInfo />
-      <p>
-        Edit <code>src/routes/index.tsx</code> and save to reload.
-      </p>
+
       {/* The session pillar: forms driving mutations through `mutate` — the
           RPC response carries the refreshed queries (single flight), so the
           UI below flips with no invalidation call. */}
-      <Show
-        when={me.data}
-        fallback={
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const id = new FormData(event.currentTarget).get("id");
-              loginAction.mutate(String(id));
-            }}
+      <Card>
+        <CardHeader>
+          <CardTitle>Session</CardTitle>
+          <CardDescription>ユーザーを選んでサインインします</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Show
+            when={me.data}
+            fallback={
+              <form
+                class="flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const id = new FormData(event.currentTarget).get("id");
+                  loginAction.mutate(String(id));
+                }}
+              >
+                <Label for="user-id">User</Label>
+                <select
+                  id="user-id"
+                  name="id"
+                  class="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+                >
+                  <For each={users.data}>
+                    {(user) => <option value={user.id}>{user.name}</option>}
+                  </For>
+                </select>
+                <Button type="submit" disabled={loginAction.isPending}>
+                  Sign in
+                </Button>
+                {loginAction.error && (
+                  <p role="alert" class="text-sm text-destructive">
+                    {loginAction.error.message}
+                  </p>
+                )}
+              </form>
+            }
           >
-            <select name="id">
-              <For each={users.data}>{(user) => <option value={user.id}>{user.name}</option>}</For>
-            </select>{" "}
-            <button type="submit" disabled={loginAction.isPending}>
-              Sign in
-            </button>
-            {loginAction.error && <p role="alert">{loginAction.error.message}</p>}
-          </form>
-        }
-      >
-        {(user) => (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              logoutAction.mutate();
-            }}
-          >
-            Signed in as {user().name}.{" "}
-            <button type="submit" disabled={logoutAction.isPending}>
-              Sign out
-            </button>
-          </form>
-        )}
-      </Show>
-      <a href="https://v2.solidjs.com/" target="_blank" rel="noopener noreferrer">
-        Learn Solid
-      </a>
+            {(user) => (
+              <form
+                class="flex items-center justify-between gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  logoutAction.mutate();
+                }}
+              >
+                <span>
+                  Signed in as <strong>{user().name}</strong>
+                </span>
+                <Button type="submit" variant="outline" disabled={logoutAction.isPending}>
+                  Sign out
+                </Button>
+              </form>
+            )}
+          </Show>
+        </CardContent>
+      </Card>
     </main>
   );
 }
