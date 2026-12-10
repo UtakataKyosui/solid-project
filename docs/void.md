@@ -60,8 +60,9 @@ from a local machine first:
    `void.lock.json` (and `void.config.ts` changes): CI reads the resource IDs
    from it, and without it a CI run would provision a second Worker.
 4. Seed the empty D1 if the demo users are wanted (`void db seed`).
-5. In the GitHub repository: secret `CLOUDFLARE_API_TOKEN` (Workers Editor, plus
-   access to D1), secret `CLOUDFLARE_ACCOUNT_ID` when the token reaches several
+5. In the GitHub repository: secret `CLOUDFLARE_API_TOKEN` (account permissions
+   Workers Scripts: Edit and D1: Edit; without D1 the deploy stops at the
+   migration step with a 403, code 7403), secret `CLOUDFLARE_ACCOUNT_ID` when the token reaches several
    accounts, and optional variables `VITE_APP_NAME` / `VITE_SERVER_URL`. The
    workflow uses the `production` environment, which can hold these and add
    required reviewers.
