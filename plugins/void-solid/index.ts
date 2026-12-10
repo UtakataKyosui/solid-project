@@ -8,7 +8,7 @@
 //   1. Ordering — `voidPlugin()` is registered before the Solid plugin, as
 //      Void requires.
 //   2. Stubs — when Void is off (the Tauri shell prerender, unit tests) the
-//      Workers-only modules `void/env`, `void/db` and `@schema` resolve to
+//      Workers-only modules `void/env`, `void/db`, `void/auth` and `@schema` resolve to
 //      stand-ins that fail loudly (db) or read `process.env` (env).
 //   3. Route glue — Void only reads `routes/` from the project root, so the
 //      three files that hand every request to Solid's SSR handler are
@@ -49,6 +49,7 @@ const stubsDir = join(dirname(fileURLToPath(import.meta.url)), "stubs");
 export const stubAliases = [
   { find: /^void\/env$/, replacement: join(stubsDir, "env.ts") },
   { find: /^(void\/db|@schema)$/, replacement: join(stubsDir, "db.ts") },
+  { find: /^void\/auth$/, replacement: join(stubsDir, "auth.ts") },
 ];
 
 const handlerModule = `// Every URL no Void route claims — pages, /api/*, and the /_server endpoint —

@@ -10,8 +10,10 @@ import { reload } from "@solidjs/web";
 import { GET } from "@solidjs/web/server-functions";
 import { Effect } from "effect";
 
+import { getUser as getAuthUser } from "void/auth";
+
+import { requireUserId } from "../server/auth";
 import { findUser, listUsers, updateUser } from "../server/db";
-import { clearSession, getSession, setSession } from "../server/session";
 
 // Reads are marked GET: without it, every server-function call is a POST,
 // and while a single-flight consumer is subscribed (src/App.tsx) the client
@@ -35,13 +37,13 @@ export const getUser = GET(async (id: string) => {
   );
 });
 
-// The session read: who is signed in. The cookie writes in login/logout
-// ride the outgoing response (see src/server/session.ts).
+// The session read: who is signed in. Signing in and out go through the
+// Better Auth client (src/lib/auth-client.ts), not a server function.
 export const getCurrentUser = GET(async () => {
   "use server";
   return Effect.runPromise(
     Effect.gen(function* () {
-      const userId = (yield* getSession)?.userId;
+      const userId = getAuthUser()?.id;
       if (!userId) return null;
       const user = yield* findUser(userId);
       return { id: userId, ...user };
@@ -53,14 +55,14 @@ export const getCurrentUser = GET(async () => {
 // stamps the key on the response (Solid's X-Revalidate header), and the
 // flight machinery scopes its work to it — the collection skips data the
 // caller already holds that no key names, re-executes declared queries the
-// loaders don't own (the session, on login/logout), and the client sweeps
+// loaders don't own (the session), and the client sweeps
 // whatever a key matches beyond the shipped payload. A mutation that
 // declares nothing keeps the unscoped behavior: rerun the page's loaders,
 // ship everything they produce.
 // A session change also changes whose data every user-scoped query holds
 // (src/lib/queries.ts keys them by domain only), so sweep them all: otherwise
 // the next user would see the previous one's cached items for the stale window.
-const SESSION_SCOPED = [
+export const SESSION_SCOPED = [
   "current-user",
   "items",
   "locations",
@@ -70,31 +72,14 @@ const SESSION_SCOPED = [
   "events",
 ];
 
-export async function login(id: string) {
-  "use server";
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* findUser(id);
-      yield* setSession({ userId: id });
-    }).pipe(Effect.mapError((e) => new Error(e.message))),
-  );
-  return reload({ revalidate: SESSION_SCOPED });
-}
-
-export async function logout() {
-  "use server";
-  await Effect.runPromise(clearSession);
-  return reload({ revalidate: SESSION_SCOPED });
-}
-
 export async function renameUser(input: { id: string; name: string }) {
   "use server";
   // Server-side authorization off the session — the UI hiding the form is
-  // cosmetic; this check is the real gate.
+  // cosmetic; this check is the real gate. Everyone renames only themselves.
   await Effect.runPromise(
     Effect.gen(function* () {
-      if (!(yield* getSession)?.userId)
-        return yield* Effect.fail(new Error("Sign in to rename users"));
+      const userId = yield* requireUserId;
+      if (input.id !== userId) return yield* Effect.fail(new Error("You can only rename yourself"));
       yield* updateUser(input.id, { name: input.name });
     }).pipe(Effect.mapError((e) => new Error(e.message))),
   );

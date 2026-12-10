@@ -40,15 +40,21 @@ Router) is not one of them, so Void treats it as a plain Void app and
   `.env`).
 - `src/middleware.ts` — Workers expose env only while a request's handler is
   running, and streamed pages render after it returns. The middleware reads
-  `SESSION_SECRET` (`prepareSession`) and `ALLOWED_ORIGINS`
-  (`configureCrossOrigin`) first; both are cached for later reads.
+  `ALLOWED_ORIGINS` (`configureCrossOrigin`) first; it is cached for later reads.
+- `auth.ts` + `src/server/auth.ts` — Void's auth (Better Auth) with the passkey
+  plugin, passkey-only (email/password is switched off). Better Auth owns the
+  `user`, `session`, `account`, `verification` and `passkey` tables, created by
+  the generated migration; the app's `users` row for each account is created in
+  the `user.create.after` hook and shares its id. Server functions read the
+  session with `getUser()` from `void/auth`; `void/auth` is stubbed like
+  `void/db` where Void is off.
 - `db/` + `src/server/db.ts` — D1 through `void/db`; tables in `db/schema.ts`,
   migrations in `db/migrations/`, local seed in `db/seed.sql`.
 - `src/server/ai.ts` + `src/api/chat.ts` — a Mastra `Agent` on Workers AI
   through Mastra's model router (the OpenAI-compatible endpoint). It needs
   `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_KEY` (an API token with the
   Workers AI permission): in `.env` locally, `void secret put` in production.
-  Both are optional in `env.ts` (same Void 1.13 limit as `SESSION_SECRET`), so
+  Both are optional in `env.ts` (the Void 1.13 limit on required keys with a local value), so
   the first call throws when either is missing. The agent is built on first
   use because Workers expose env only during a request. `POST /api/chat` takes
   `{ "prompt": string }` and returns `{ "text" }`, or a 502 `{ "error" }` when
@@ -68,8 +74,7 @@ from a local machine first:
 
 1. `pnpm exec void connect --platform cloudflare` — signs in through the
    browser and saves the account.
-2. `pnpm exec void secret put SESSION_SECRET` (`openssl rand -base64 32`),
-   and `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_KEY` for `/api/chat`, plus
+2. `pnpm exec void secret put CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_KEY` for `/api/chat`, plus
    `ALLOWED_ORIGINS` for the Tauri builds. `void deploy` does not check these
    (they are optional in `env.ts`).
 3. `pnpm exec void deploy --platform cloudflare` — creates the Worker and the
@@ -86,15 +91,13 @@ from a local machine first:
 
 ## Known limits
 
-- `SESSION_SECRET` is optional in `env.ts`: Void 1.13 fails `vp dev` with
-  "Worker var SESSION_SECRET conflicts with a Cloudflare binding" when a
-  required server key also has a local value. `session.ts` throws on first use
-  instead, and `void deploy` no longer checks that the secret exists.
-- `vp preview` (production build in workerd) does not read server values from
-  `.env` or the shell, so with no default for `SESSION_SECRET` every request
-  fails with "SESSION_SECRET is not set". Verified with a temporary schema
-  default: `/`, `/users/1`, `/api/users`, the client JS/CSS and `favicon.ico`
-  all return 200, with data from D1 and no render errors.
+- `vp preview` (production build in workerd) needs `BETTER_AUTH_SECRET` in the
+  environment for auth; `vp dev` falls back to a built-in dev secret, and a
+  deploy creates the real one.
+- Passkeys are bound to the origin they were created on. The packaged Tauri
+  app is served from `tauri://localhost`, so it cannot sign in with them.
+- The seed users (`db/seed.sql`) have no passkey, so they cannot be signed in
+  as; new accounts come from the sign-up form.
 - A fresh local D1 is empty (`vp dev` applies migrations, not the seed): run
   `void db seed`. The demo users used to live in code; a deployed D1 starts
   empty too, and how to seed it is undecided.
@@ -110,11 +113,13 @@ from a local machine first:
   (~760 kB gzip) because of `@mastra/core`; check it against the plan's
   Worker size limit before deploying.
 
+- Passkey sign-up and sign-in on a deployed origin (verified only on `vp preview`
+  at `localhost`, with a Chromium virtual authenticator).
 - A real deploy (`void connect`, `void secret put`, `void deploy`) and the
   `deploy.yml` workflow have not been run.
 - Browser hydration of the production build (only the HTML and asset
   responses were checked).
-- Mutations (`login`, `renameUser`) against D1 and the CSRF/CORS path for the
+- Mutations (`renameUser`) against D1 and the CSRF/CORS path for the
   Tauri origins.
 - `@solidjs/web/server-functions` resolves to its server build in the Worker
   graph, so Rolldown warns that `configureServerFunctionsClient` is undefined

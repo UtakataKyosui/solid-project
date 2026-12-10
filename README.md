@@ -42,14 +42,14 @@ One boundary, stated honestly: TanStack also ships a router-owned SSR protocol (
 
 These are `fullstack`'s pillars, unchanged — its README teaches each in depth:
 
-- **Sessions**: `src/server/session.ts` composes signed cookies from `@remix-run/cookie` over the request event; `login`/`logout` write it, `getCurrentUser` reads it, `renameUser` is authorized against it server-side. The 9-test suite came along too.
-- **Typed env**: `env.ts` declares the schema with Void's `defineEnv`; server code reads it through `void/env` (that's where `SESSION_SECRET` comes from), and `VITE_`-prefixed keys are baked into the client at build time. Put local values in a single root `.env` (the only dotenv file Void reads); `void env check` validates it. Production values are set with `void secret put`.
+- **Auth**: passkey-only accounts through Void's auth (Better Auth, [void.cloud/guide/auth](https://void.cloud/guide/auth)). `auth.ts` adds `@better-auth/passkey` with passkey-first sign-up (display name + a new passkey, no email or password); the browser talks to `/api/auth` through `src/lib/auth-client.ts` (`PasskeyCard` on the home page), and server functions read the session with `getUser()` from `void/auth` (`src/server/auth.ts`). Every Better Auth user gets a `users` row with the same id (the `user.create.after` hook), which the domain tables reference. `renameUser` is authorized against the session server-side.
+- **Typed env**: `env.ts` declares the schema with Void's `defineEnv`; server code reads it through `void/env` (that's where `ALLOWED_ORIGINS` comes from), and `VITE_`-prefixed keys are baked into the client at build time. Put local values in a single root `.env` (the only dotenv file Void reads); `void env check` validates it. Production values are set with `void secret put`.
 - **API routes**: uppercase method exports under `src/api` (try `GET /api/users`), dispatched by the middleware chain. They live outside `src/routes` — that directory belongs to TanStack — so `fileRoutes` in `vite.config.ts` scans `src/api` and mounts it under `/api` with a two-line `toPath`.
 - **Server-only modules**: `src/server/db.ts` imports the `server-only` marker, so any path pulling it into the client bundle fails the build naming the importer. (Vite's dependency scanner can print exactly that error on a cold `npm run dev` start — the scanner walks imports before the `'use server'` transform runs. It skips pre-bundling and dev proceeds normally; the build-time guard is unaffected.)
 
 ## Testing
 
-Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the session suite in node against the real server runtime, with `void/env` stubbed (`plugins/void-solid/stubs/env.ts`, live `process.env` reads).
+Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the server-side suites in node, with `void/env` stubbed (`plugins/void-solid/stubs/env.ts`, live `process.env` reads).
 
 ## Usage
 
@@ -59,8 +59,8 @@ This is the reason you see a `pnpm-lock.yaml`. That being said, any package mana
 
 ```bash
 $ npm install # or pnpm install or yarn install
-$ echo "SESSION_SECRET=$(openssl rand -base64 32)" > .env
-$ npx void db seed --yes # the local D1 starts empty
+$ npx void db migrate # the local D1 starts empty
+$ npx void db seed --yes # optional demo data (the seed users have no passkey; sign up to get your own account)
 ```
 
 ### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
@@ -80,19 +80,19 @@ Builds the client assets and the Cloudflare Worker (`.cloudflare/output`). Tauri
 
 ### `npm run serve`
 
-`vp preview` runs the production Worker build locally in workerd. Server env values are not read from `.env` there: without a default in `env.ts`, `SESSION_SECRET` is unset and every request fails.
+`vp preview` runs the production Worker build locally in workerd. Auth needs `BETTER_AUTH_SECRET` there (put it in `.env`: `echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env`); `vp dev` uses a built-in dev secret.
 
 ### `npm test`
 
-Runs both test projects: the component test and the session suite.
+Runs the test projects: the component test and the server-side suites.
 
 ## Deployment
 
-The Worker is Void's. `routes/_solid.ts` calls Solid's `handleRequest` for every URL no Void route claims, so pages, `src/api`, and the `/_server` endpoint all run in the Worker. `src/middleware.ts` reads `SESSION_SECRET` and `ALLOWED_ORIGINS` at the start of each request: Workers expose env only while a request's handler runs, and a streamed page renders past that point.
+The Worker is Void's. `routes/_solid.ts` calls Solid's `handleRequest` for every URL no Void route claims, so pages, `src/api`, and the `/_server` endpoint all run in the Worker. `src/middleware.ts` reads `ALLOWED_ORIGINS` at the start of each request: Workers expose env only while a request's handler runs, and a streamed page renders past that point.
 
 Data is D1: `db/schema.ts` is the source of truth, `db/migrations/` holds the generated SQL (`void db generate`), and `db/seed.sql` seeds a local database (`void db seed`). `src/server/db.ts` wraps the queries in Effects (`DbError`, `UserNotFound`).
 
-Deploying provisions Cloudflare resources and needs a sign-in, so it is a deliberate step: `void connect --platform cloudflare`, then `void secret put SESSION_SECRET`, then `void deploy`. Notes on what is and is not verified are in [docs/void.md](docs/void.md).
+Deploying provisions Cloudflare resources and needs a sign-in, so it is a deliberate step: `void connect --platform cloudflare`, then `void deploy` (Void creates `BETTER_AUTH_SECRET` on deploy). Notes on what is and is not verified are in [docs/void.md](docs/void.md).
 
 ## Desktop app (Tauri v2)
 
@@ -109,8 +109,7 @@ How it fits the Solid setup:
 
 - The Tauri CLI sets `TAURI_ENV_*` for `beforeDevCommand` / `beforeBuildCommand`. `vite.config.ts` reads it and switches the plugin to **client start mode** (`ssr: false`): `dist/client` becomes a static SPA with a prerendered `index.html`, which is the app's `frontendDist`. Plain `pnpm build` is unchanged (streaming SSR).
 - `tauri dev` loads `http://localhost:3000`, so server functions and `/api` keep working same-origin during development.
-- A packaged app has no Node server inside. Deploy the server as usual and build the app with `VITE_SERVER_URL=https://your-server.example` so server-function calls go there; on that server set `ALLOWED_ORIGINS=tauri://localhost,http://tauri.localhost` to admit the webview origins (CORS). The session cookie is `SameSite=Lax` and is not sent cross-site — authenticate a packaged client with a bearer token through `prepareRequest` if it needs a session.
-- The client-mode shell prerender boots the server handler once, so a Tauri build fills in a placeholder `SESSION_SECRET` when none is set. Only `dist/client` ships in the app.
+- A packaged app has no Node server inside. Deploy the server as usual and build the app with `VITE_SERVER_URL=https://your-server.example` so server-function calls go there; on that server set `ALLOWED_ORIGINS=tauri://localhost,http://tauri.localhost` to admit the webview origins (CORS). The session cookie is not sent cross-site, and passkeys are bound to the server's origin — a packaged client can't sign in with them as is; give it a bearer-token flow through `prepareRequest` if it needs a session.
 
 ## Mobile apps (Tauri v2: Android / iOS)
 

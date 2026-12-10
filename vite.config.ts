@@ -18,17 +18,8 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 // Void targets Cloudflare Workers. The Tauri shell and the unit tests run
 // without it; `voidSolid({ void: false })` then stubs the Workers-only modules
-// `void/env`, `void/db` and `@schema`.
+// `void/env`, `void/db`, `void/auth` and `@schema`.
 const useVoid = !isTauri && !process.env.VITEST;
-
-// Client start mode prerenders the shell through the built server handler,
-// which validates server env at boot. Only `dist/client` ships inside the
-// Tauri app (`frontendDist`), so a placeholder is enough for that one
-// prerender; it never signs anything a client sees. A real deployment of the
-// server still sets its own SESSION_SECRET.
-if (isTauri && !process.env.SESSION_SECRET) {
-  process.env.SESSION_SECRET = "tauri-shell-prerender-placeholder-not-a-secret";
-}
 
 export default defineConfig({
   // Keep Rust/Tauri CLI output visible in the shared terminal.
@@ -111,7 +102,7 @@ export default defineConfig({
     setupFiles: ["./vitest-setup.ts"],
     // Two projects because they need different halves of the framework:
     // component tests run in a DOM against the browser build, server-runtime
-    // tests (the session suite) run in node against the real server build.
+    // tests (the query layer) run in node against the real server build.
     projects: [
       {
         extends: true,

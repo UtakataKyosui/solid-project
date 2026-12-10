@@ -12,7 +12,6 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createAPIHandler } from "filesystem-routing/api";
 import routes from "virtual:file-routes";
 
-import { prepareSession } from "./server/session";
 import { configureCrossOrigin } from "./server-config";
 
 // createAPIHandler serves the GET/POST/... exports of the modules under
@@ -24,7 +23,6 @@ export default [
   // streamed page renders past that point: read what the app needs up front.
   (event, next) => {
     configureCrossOrigin();
-    prepareSession();
     return next();
   },
   createAPIHandler(routes),
