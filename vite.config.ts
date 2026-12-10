@@ -42,7 +42,14 @@ export default defineConfig({
   lint: {
     ignorePatterns: ["src/routeTree.gen.ts", "src/bindings.gen.ts"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+      // Warnings never fail `vp check`, so they pile up unnoticed (issue #1).
+      "typescript/no-floating-promises": "error",
+      "typescript/no-base-to-string": "error",
+      "typescript/unbound-method": "error",
+      "typescript/await-thenable": "error",
+    },
     options: { typeAware: true, typeCheck: true },
   },
   // Turnkey streaming SSR under a third-party router: no index.html and no

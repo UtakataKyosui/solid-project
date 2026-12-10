@@ -7,8 +7,8 @@ import Counter from "./Counter";
 
 describe("<Counter />", () => {
   test("it increments on click", () => {
-    const { getByRole } = render(() => <Counter />);
-    const button = getByRole("button");
+    const view = render(() => <Counter />);
+    const button = view.getByRole("button");
     expect(button).toHaveTextContent("Clicks: 0");
     fireEvent.click(button);
     // Solid batches DOM updates; flush() applies them synchronously.
@@ -22,8 +22,8 @@ describe("<Counter />", () => {
     // scopes re-ran, and why) — and folds what they saw into one artifact.
     const { artifact } = await captureArtifact(
       () => {
-        const { getByRole } = render(() => <Counter />);
-        const button = getByRole("button");
+        const view = render(() => <Counter />);
+        const button = view.getByRole("button");
         fireEvent.click(button);
         flush();
         expect(button).toHaveTextContent("Clicks: 1");

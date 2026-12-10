@@ -141,7 +141,7 @@ function ItemDetail() {
             class="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              edit.mutate({
+              void edit.mutate({
                 id: params().id,
                 patch: readItem(new FormData(event.currentTarget), "edit"),
               });

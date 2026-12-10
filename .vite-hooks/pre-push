@@ -1,4 +1,20 @@
-# Stops the push when the Cloudflare deploy config would make `void deploy`
-# fail in CI (see scripts/check-deploy-config.mjs). Bypass once with
-# `git push --no-verify` only if you know why.
+# Runs before every push:
+#   1. Cloudflare deploy config (scripts/check-deploy-config.mjs)
+#   2. `vp check --fix`: formats and auto-fixes lint issues, then fails on any
+#      lint/type error. If the fixes changed files, the push is stopped so the
+#      fixes can be committed first (a hook cannot add commits to a push).
+# Bypass once with `git push --no-verify` only if you know why.
+set -e
+
 node scripts/check-deploy-config.mjs
+
+before=$(git status --porcelain --untracked-files=no | sort)
+vp check --fix
+after=$(git status --porcelain --untracked-files=no | sort)
+
+if [ "$before" != "$after" ]; then
+  echo
+  echo "pre-push: vp check --fix changed files. Review, commit them, then push again:"
+  git status --short
+  exit 1
+fi

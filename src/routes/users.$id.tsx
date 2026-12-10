@@ -46,7 +46,7 @@ function UserPage() {
           onSubmit={(event) => {
             event.preventDefault();
             const name = new FormData(event.currentTarget).get("name");
-            rename.mutate({ id: params().id, name: String(name) });
+            void rename.mutate({ id: params().id, name: typeof name === "string" ? name : "" });
           }}
         >
           <input name="name" value={user.data.name} required />
