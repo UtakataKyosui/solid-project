@@ -221,6 +221,12 @@ importers:
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24
+      '@ui-sdk/solid':
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24(@solidjs/web@2.0.1(solid-js@2.0.1))(@ui-sdk/core@0.1.0-beta.24)(solid-js@2.0.1)
       '@utakatakyosui/btsu':
         specifier: ^0.4.0
         version: 0.4.0(valibot@1.5.0(typescript@7.0.2))
@@ -2653,6 +2659,16 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@ui-sdk/core@0.1.0-beta.24':
+    resolution: {integrity: sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ==}
+
+  '@ui-sdk/solid@0.1.0-beta.24':
+    resolution: {integrity: sha512-vHX09309+T0dYnfc4vfmcv26n6gLIVRAl0zHqJvI31Y4QuoOv/WiClCyjrl/n3EbnH43Eabgi30FUtfGpOu5OA==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.0
+      '@ui-sdk/core': ^0.1.0-beta.24
+      solid-js: ^2.0.0
 
   '@utakatakyosui/btsu@0.4.0':
     resolution: {integrity: sha512-a5Lvkfuqa5GwUActQ8eYpyBzBwp/DI6h4GBhv9eXelVgjYazKPARwksTvnW0daZ8uUU23triQtwAMw6OQYlhAA==}
@@ -6517,6 +6533,14 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@ui-sdk/core@0.1.0-beta.24': {}
+
+  '@ui-sdk/solid@0.1.0-beta.24(@solidjs/web@2.0.1(solid-js@2.0.1))(@ui-sdk/core@0.1.0-beta.24)(solid-js@2.0.1)':
+    dependencies:
+      '@solidjs/web': 2.0.1(solid-js@2.0.1)
+      '@ui-sdk/core': 0.1.0-beta.24
+      solid-js: 2.0.1
 
   '@utakatakyosui/btsu@0.4.0(valibot@1.5.0(typescript@7.0.2))':
     dependencies:
