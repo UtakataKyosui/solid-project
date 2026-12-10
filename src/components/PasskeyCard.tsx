@@ -7,31 +7,13 @@ import { currentUserQuery } from "../lib/queries";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
 
-// Accounts are passkey-only (see /auth.ts): a new visitor picks a display name
-// and creates a passkey; a returning one chooses a passkey (discoverable, so
-// no username). The browser prompts for the authenticator on each action.
+// Account management for the signed-in user: sign out, and add or remove
+// passkeys. Signing in lives on /login (LoginCard); the account page gates
+// this behind RequireUser.
 export function PasskeyCard() {
   const queryClient = useQueryClient();
   const me = useQuery(currentUserQuery);
-
-  const signIn = useMutation(() => ({
-    mutationFn: async () => {
-      unwrap(await authClient.signIn.passkey());
-      await resetSessionQueries(queryClient);
-    },
-  }));
-
-  const signUp = useMutation(() => ({
-    mutationFn: async (name: string) => {
-      // `context` carries the name to the server's `resolveUser` (auth.ts);
-      // `createSession` signs the new account in once the passkey verifies.
-      unwrap(await authClient.passkey.addPasskey({ context: name, name, createSession: true }));
-      await resetSessionQueries(queryClient);
-    },
-  }));
 
   const signOut = useMutation(() => ({
     mutationFn: async () => {
@@ -44,50 +26,10 @@ export function PasskeyCard() {
     <Card>
       <CardHeader>
         <CardTitle>アカウント</CardTitle>
-        <CardDescription>パスキーでサインインします</CardDescription>
+        <CardDescription>サインイン中のアカウントとパスキーを管理します</CardDescription>
       </CardHeader>
       <CardContent class="flex flex-col gap-4">
-        <Show
-          when={me.data}
-          fallback={
-            <>
-              <Button disabled={signIn.isPending} onClick={() => signIn.mutate()}>
-                パスキーでサインイン
-              </Button>
-              {signIn.error && (
-                <p role="alert" class="text-sm text-destructive">
-                  {signIn.error.message}
-                </p>
-              )}
-              <form
-                class="flex flex-col gap-2 border-t pt-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const name = new FormData(event.currentTarget).get("name");
-                  void signUp.mutate(typeof name === "string" ? name.trim() : "");
-                }}
-              >
-                <Label for="passkey-name">はじめての方（アカウントを作成）</Label>
-                <Input
-                  id="passkey-name"
-                  name="name"
-                  placeholder="表示名"
-                  required
-                  maxlength={50}
-                  autocomplete="nickname"
-                />
-                <Button type="submit" variant="outline" disabled={signUp.isPending}>
-                  パスキーを作成して登録
-                </Button>
-                {signUp.error && (
-                  <p role="alert" class="text-sm text-destructive">
-                    {signUp.error.message}
-                  </p>
-                )}
-              </form>
-            </>
-          }
-        >
+        <Show when={me.data}>
           {(user) => (
             <>
               <div class="flex items-center justify-between gap-3">

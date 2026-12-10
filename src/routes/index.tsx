@@ -5,7 +5,6 @@ import Counter from "../components/Counter";
 import { Badge } from "../components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import NativeInfo from "../components/NativeInfo";
-import { PasskeyCard } from "../components/PasskeyCard";
 import { currentUserQuery } from "../lib/queries";
 
 export const Route = createFileRoute("/")({
@@ -16,7 +15,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   // The session read: on the server it suspends the surrounding boundary until
   // the data lands; on the client it is a cache hit (hydrated, or refreshed by
-  // PasskeyCard after a sign-in or sign-out).
+  // the sign-in / sign-out flows).
   const me = useQuery(currentUserQuery);
 
   return (
@@ -37,8 +36,6 @@ function Home() {
       </Card>
 
       <NativeInfo />
-
-      <PasskeyCard />
     </main>
   );
 }

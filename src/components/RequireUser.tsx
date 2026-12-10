@@ -1,6 +1,6 @@
 import { type JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
+import { Link, useRouterState } from "@tanstack/solid-router";
 import { Loading, Show } from "solid-js";
 
 import { currentUserQuery } from "../lib/queries";
@@ -10,6 +10,7 @@ import { currentUserQuery } from "../lib/queries";
 // boundary: the page shell paints while it settles.
 export function RequireUser(props: { children: JSX.Element }) {
   const me = useQuery(currentUserQuery);
+  const href = useRouterState({ select: (state) => state.location.href });
 
   return (
     <Loading fallback={<p class="text-sm text-muted-foreground">読み込み中…</p>}>
@@ -17,11 +18,15 @@ export function RequireUser(props: { children: JSX.Element }) {
         when={me.data}
         fallback={
           <p class="rounded-lg border p-4 text-sm">
-            先に
-            <Link to="/" class="mx-1 font-medium underline underline-offset-4">
-              ホーム
+            この画面を使うには
+            <Link
+              to="/login"
+              search={{ redirect: href() }}
+              class="mx-1 font-medium underline underline-offset-4"
+            >
+              サインイン
             </Link>
-            でサインインしてください。
+            が必要です。
           </p>
         }
       >
