@@ -1,8 +1,9 @@
-// The data source, as a server-only module: importing it from code that
+// The users data source, as a server-only module: importing it from code that
 // could reach the client bundle fails the build (the `server-only` marker
 // comes typed via @solidjs/vite-plugin/boundary-modules). The tables live in
-// db/schema.ts (Cloudflare D1 through Void) — this file is the only place
-// that queries them.
+// db/schema.ts (Cloudflare D1 through Void); the query modules are this file
+// (users), inventory.ts (items, clothes), wardrobe.ts (outfits, wear logs) and
+// schedule.ts (events), sharing the plumbing in query.ts.
 //
 // Every operation is an Effect: expected failures (a missing user) live in
 // the error channel as tagged errors, so callers handle them with
@@ -11,6 +12,7 @@ import "server-only";
 import { users } from "@schema";
 import { Effect, Schema } from "effect";
 import { db, eq } from "void/db";
+import { DbError, query } from "./query";
 
 export interface User {
   name: string;
@@ -25,17 +27,7 @@ export class UserNotFound extends Schema.TaggedError<UserNotFound>()("UserNotFou
   }
 }
 
-/** A D1 query failed. */
-export class DbError extends Schema.TaggedError<DbError>()("DbError", {
-  cause: Schema.Unknown,
-}) {
-  override get message() {
-    return `db: query failed — ${String(this.cause)}`;
-  }
-}
-
-const query = <A>(run: () => PromiseLike<A>) =>
-  Effect.tryPromise({ try: run, catch: (cause) => new DbError({ cause }) });
+export { DbError };
 
 export const listUsers = query(() => db.select().from(users));
 
