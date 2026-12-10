@@ -15,6 +15,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "dev:https": "HTTPS=1 vp dev",
     "build": "vp build",
     "serve": "vp preview",
     "test": "vp test",
@@ -31,9 +32,9 @@
     "tauri:ios:build": "tauri ios build"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.29",
     "@fontsource-variable/geist": "^5.3.0",
     "@mastra/core": "^1.87.0",
-    "@remix-run/cookie": "^1.0.2",
     "@solidjs/web": "^2.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/solid-query": "^6.0.0-rc.6",
@@ -68,6 +69,7 @@
     "jsdom": "^31.0.0",
     "typescript": "^7.0.2",
     "vite": "catalog:",
+    "vite-plugin-mkcert": "^1.17.12",
     "vite-plus": "catalog:",
     "void": "^1.13.1"
   },

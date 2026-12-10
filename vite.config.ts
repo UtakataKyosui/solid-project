@@ -4,6 +4,7 @@ import { fileRoutes } from "filesystem-routing/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import mkcert from "vite-plugin-mkcert";
 import { voidSolid } from "./plugins/void-solid";
 
 // The Tauri CLI sets TAURI_ENV_* variables for `beforeDevCommand` /
@@ -18,17 +19,15 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 // Void targets Cloudflare Workers. The Tauri shell and the unit tests run
 // without it; `voidSolid({ void: false })` then stubs the Workers-only modules
-// `void/env`, `void/db` and `@schema`.
+// `void/env`, `void/db`, `void/auth` and `@schema`.
 const useVoid = !isTauri && !process.env.VITEST;
-
-// Client start mode prerenders the shell through the built server handler,
-// which validates server env at boot. Only `dist/client` ships inside the
-// Tauri app (`frontendDist`), so a placeholder is enough for that one
-// prerender; it never signs anything a client sees. A real deployment of the
-// server still sets its own SESSION_SECRET.
-if (isTauri && !process.env.SESSION_SECRET) {
-  process.env.SESSION_SECRET = "tauri-shell-prerender-placeholder-not-a-secret";
-}
+// `HTTPS=1 vp dev` / `HTTPS=1 vp preview` serve over HTTPS with a locally
+// trusted certificate from mkcert (vite-plugin-mkcert downloads the binary and
+// installs its local CA on first use). Passkeys already work on plain
+// http://localhost; this is for testing them on another hostname or device.
+// `HTTPS_HOSTS=app.test,192.168.0.5` adds names to the certificate.
+const useHttps = !!process.env.HTTPS && !isTauri && !process.env.VITEST;
+const httpsHosts = process.env.HTTPS_HOSTS?.split(",").map((host: string) => host.trim());
 
 export default defineConfig({
   // Keep Rust/Tauri CLI output visible in the shared terminal.
@@ -87,6 +86,7 @@ export default defineConfig({
       },
     }),
     tailwindcss(),
+    ...(useHttps ? [mkcert({ hosts: httpsHosts })] : []),
     // API routes only — TanStack owns src/routes, so the file-system router
     // scans src/api instead and mounts every module under /api.
     fileRoutes({
@@ -111,7 +111,7 @@ export default defineConfig({
     setupFiles: ["./vitest-setup.ts"],
     // Two projects because they need different halves of the framework:
     // component tests run in a DOM against the browser build, server-runtime
-    // tests (the session suite) run in node against the real server build.
+    // tests (the query layer) run in node against the real server build.
     projects: [
       {
         extends: true,

@@ -47,6 +47,7 @@ test("with void off: stubs the Workers-only modules, no Void plugins", () => {
   }
   expect(stubAliases.some(({ find }) => find.test("void/env"))).toBe(true);
   expect(stubAliases.some(({ find }) => find.test("void/db"))).toBe(true);
+  expect(stubAliases.some(({ find }) => find.test("void/auth"))).toBe(true);
   expect(stubAliases.some(({ find }) => find.test("@schema"))).toBe(true);
 });
 

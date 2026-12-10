@@ -8,11 +8,6 @@ import { defineEnv } from "void/env";
 // a single root `.env`; in production, `void secret put KEY` sets them.
 // `void env check` validates the local setup.
 export default defineEnv({
-  // Comma-separated, newest first — see src/server/session.ts for the
-  // rotation story. Generate one: `openssl rand -base64 32`. Optional in the
-  // schema only because Void 1.13 fails `vp dev` on a required key that also
-  // has a local value; session.ts throws on first use when it is missing.
-  SESSION_SECRET: v.optional(v.pipe(v.string(), v.minLength(32))),
   // Comma-separated extra origins allowed to call server functions
   // cross-origin — the Tauri webviews of the desktop/mobile builds:
   // `tauri://localhost` (macOS/iOS/Linux) and `http://tauri.localhost`
@@ -20,7 +15,8 @@ export default defineEnv({
   ALLOWED_ORIGINS: v.optional(v.string(), ""),
   // Workers AI credentials for src/server/ai.ts (Cloudflare dashboard: account
   // ID, and an API token with the "Workers AI" permission). Optional in the
-  // schema for the same Void 1.13 reason as SESSION_SECRET; ai.ts throws on
+  // schema because Void 1.13 fails `vp dev` on a required key that also has a
+  // local value; ai.ts throws on
   // first use when either is missing.
   CLOUDFLARE_ACCOUNT_ID: v.optional(v.string()),
   CLOUDFLARE_API_KEY: v.optional(v.string()),

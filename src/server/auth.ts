@@ -2,12 +2,13 @@
 // Effect's failure leaves the server.
 //
 // The query modules never see a session; they take a `userId`. The server
-// functions in src/lib/ get that id here, from the signed session cookie, so a
+// functions in src/lib/ get that id here, from the Better Auth session behind
+// Void's `void/auth` (a passkey sign-in sets its cookie, see /auth.ts), so a
 // client can only ever address its own rows — the UI hiding a form is cosmetic,
 // this check is the real gate.
 import "server-only";
 import { Effect, Schema } from "effect";
-import { getSession } from "./session";
+import { getUser } from "void/auth";
 
 /** No signed-in user on the request. */
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {
@@ -16,10 +17,10 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthoriz
   }
 }
 
-export const requireUserId = Effect.gen(function* () {
-  const userId = (yield* getSession)?.userId;
-  if (!userId) return yield* new Unauthorized();
-  return userId;
+/** The signed-in user's id, or `Unauthorized`. Its id is also the `users` row's id. */
+export const requireUserId = Effect.suspend(() => {
+  const userId = getUser()?.id;
+  return userId ? Effect.succeed(userId) : Effect.fail(new Unauthorized());
 });
 
 /**
