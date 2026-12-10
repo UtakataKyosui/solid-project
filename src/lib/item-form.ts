@@ -17,7 +17,7 @@ export function readClothing(data: FormData, mode: Mode): ClothingInput {
     size: str(data, "size"),
     brand: str(data, "brand"),
     material: str(data, "material"),
-    careNote: str(data, "careNote"),
+    notes: str(data, "clothingNotes"),
   });
 }
 
@@ -28,15 +28,20 @@ export function readItem(data: FormData, mode: Mode): NewItemInput {
   const isClothing = data.get("isClothing") === "on" || data.get("hasClothing") === "1";
   return compact({
     name: text(data, "name") ?? "",
+    description: str(data, "description"),
     locationId: str(data, "locationId"),
     categoryId: str(data, "categoryId"),
     // A blank quantity is never "no quantity": leave it as it was.
     quantity: integer(data, "quantity"),
+    unit: str(data, "unit"),
+    minQuantity: num(data, "minQuantity"),
     // Only the edit form has a status picker.
     status: isStatus(status) ? status : undefined,
     price: num(data, "price"),
+    // Without an amount a currency means nothing, and a blank one is JPY.
+    priceCurrency: text(data, "priceCurrency")?.toUpperCase(),
     purchasedAt: str(data, "purchasedAt"),
-    notes: str(data, "notes"),
+    purchaseStore: str(data, "purchaseStore"),
     ...(isClothing && { clothing: readClothing(data, mode) }),
   });
 }

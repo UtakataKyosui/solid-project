@@ -20,11 +20,38 @@ describe("readItem", () => {
 
   it("clears blank fields with null on edit, but never the quantity", () => {
     const input = readItem(
-      form({ name: "本", locationId: "", price: "", notes: "", quantity: "" }),
+      form({ name: "本", locationId: "", price: "", description: "", quantity: "" }),
       "edit",
     );
-    expect(input).toMatchObject({ locationId: null, price: null, notes: null });
+    expect(input).toMatchObject({ locationId: null, price: null, description: null });
     expect(input.quantity).toBeUndefined();
+  });
+
+  it("reads purchase info, unit and restock level, upper-casing the currency", () => {
+    const input = readItem(
+      form({
+        name: "牛乳",
+        unit: "本",
+        minQuantity: "1",
+        price: "198",
+        priceCurrency: "jpy",
+        purchaseStore: "スーパー",
+      }),
+      "add",
+    );
+    expect(input).toMatchObject({
+      unit: "本",
+      minQuantity: 1,
+      price: 198,
+      priceCurrency: "JPY",
+      purchaseStore: "スーパー",
+    });
+    const edit = readItem(
+      form({ name: "牛乳", unit: "", minQuantity: "", purchaseStore: "" }),
+      "edit",
+    );
+    expect(edit).toMatchObject({ unit: null, minQuantity: null, purchaseStore: null });
+    expect(edit).not.toHaveProperty("priceCurrency");
   });
 
   it("reads the status picker, ignoring a value that isn't a status", () => {

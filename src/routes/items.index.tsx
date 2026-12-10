@@ -65,7 +65,7 @@ function ItemList() {
     compact({
       locationId: locationId() || undefined,
       categoryId: categoryId() || undefined,
-      status: discarded() ? ("discarded" as const) : undefined,
+      status: discarded() ? ("disposed" as const) : undefined,
     });
   const items = useQuery(() => itemsQuery(filter()));
   const locations = useQuery(locationsQuery);
@@ -146,7 +146,7 @@ function ItemList() {
                     <Show when={item.quantity !== 1}>
                       <Badge variant="outline">×{item.quantity}</Badge>
                     </Show>
-                    <Show when={item.status !== "in_use"}>
+                    <Show when={item.status !== "active"}>
                       <Badge variant="secondary">{STATUS_LABELS[item.status]}</Badge>
                     </Show>
                   </div>

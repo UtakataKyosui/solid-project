@@ -84,14 +84,31 @@ export const items = sqliteTable(
     categoryId: text("category_id").references(() => categories.id, { onDelete: "set null" }),
     locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
     quantity: integer("quantity").notNull().default(1),
-    // `discarded` is the soft delete: wear logs and history stay readable.
-    status: text("status", { enum: ["in_use", "stored", "lent", "discarded"] })
+    unit: text("unit"), // "pack", "本": a label, 1..20 chars
+    minQuantity: integer("min_quantity"), // restock below this
+    // The vocabulary is @utakatakyosui/btsu's ITEM_STATUSES (kept literal here:
+    // drizzle-kit loads this file as CJS and cannot import an ESM-only
+    // package; src/server/inventory.test.ts checks the two stay equal).
+    // `disposed` is the soft delete: wear logs and history stay readable.
+    //
+    // The column default is still the old 'in_use' (not in the vocabulary):
+    // SQLite cannot alter a default, so changing it makes drizzle rebuild the
+    // table, and on D1 dropping `items` cascades into clothes, item_tags and
+    // wear_logs. createItem always sets the status, so it is never used.
+    status: text("status", { enum: ["active", "lent", "lost", "disposed", "archived"] })
       .notNull()
-      .default("in_use"),
-    price: integer("price"), // yen, no fractions
+      .default("in_use" as never),
+    // btsu's PurchaseInfo: `price` is in the currency's minor units (JPY 1500
+    // is 1500), so the yen amounts stored before `priceCurrency` existed stay valid.
+    price: integer("price"),
+    priceCurrency: text("price_currency").notNull().default("JPY"),
     purchasedAt: text("purchased_at"), // YYYY-MM-DD
+    purchaseStore: text("purchase_store"),
     photoKey: text("photo_key"), // object-storage key, not the image itself
-    notes: text("notes"),
+    description: text("description"),
+    // A disposed item says how and when it left (huku's DisposalRecord).
+    disposalReason: text("disposal_reason", { enum: ["given", "sold", "discarded", "other"] }),
+    disposalDate: text("disposal_date"), // YYYY-MM-DD
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -128,7 +145,7 @@ export const clothes = sqliteTable("clothes", {
   size: text("size"),
   brand: text("brand"),
   material: text("material"),
-  careNote: text("care_note"),
+  notes: text("notes"),
 });
 
 export const outfits = sqliteTable(

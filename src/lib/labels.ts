@@ -1,11 +1,19 @@
 // Japanese labels for the enum values the UI shows and submits.
-import type { ItemStatus, Season } from "./inventory";
+import type { DisposalReason, ItemStatus, Season } from "./inventory";
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
-  in_use: "使用中",
-  stored: "保管中",
+  active: "使用中",
   lent: "貸出中",
-  discarded: "処分済み",
+  lost: "紛失",
+  archived: "保管（非表示）",
+  disposed: "処分済み",
+};
+
+export const DISPOSAL_LABELS: Record<DisposalReason, string> = {
+  discarded: "捨てた",
+  given: "譲った",
+  sold: "売った",
+  other: "その他",
 };
 
 export const SEASON_LABELS: Record<Season, string> = {
@@ -16,6 +24,9 @@ export const SEASON_LABELS: Record<Season, string> = {
 };
 
 export const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
+/** What the edit form offers: lending needs a loan record, so `lent` is not a manual choice. */
+export const EDITABLE_STATUSES = STATUSES.filter((status) => status !== "lent");
+export const DISPOSAL_REASONS = Object.keys(DISPOSAL_LABELS) as DisposalReason[];
 export const SEASONS = Object.keys(SEASON_LABELS) as Season[];
 
 export const isStatus = (value: unknown): value is ItemStatus =>
@@ -41,3 +52,6 @@ export function pathLabel(nodes: readonly Node[], id: string | null | undefined)
   }
   return parts.join(" › ");
 }
+
+export const isDisposalReason = (value: unknown): value is DisposalReason =>
+  typeof value === "string" && value in DISPOSAL_LABELS;

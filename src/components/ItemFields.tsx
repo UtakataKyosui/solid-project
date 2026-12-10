@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 
-import { SEASON_LABELS, SEASONS, STATUS_LABELS, STATUSES, pathLabel } from "../lib/labels";
+import { SEASON_LABELS, SEASONS, EDITABLE_STATUSES, STATUS_LABELS, pathLabel } from "../lib/labels";
 import type { Category, Clothing, Item, Location } from "../lib/inventory";
 import { Field } from "./Field";
 import { Input } from "./ui/input";
@@ -57,7 +57,21 @@ export function ItemFields(props: {
             defaultValue={String(props.item?.quantity ?? 1)}
           />
         </Field>
-        <Field label="価格（円）">
+        <Field label="単位">
+          <Input name="unit" maxlength={20} defaultValue={props.item?.unit ?? ""} />
+        </Field>
+        <Field label="下限（これを下回ったら補充）">
+          <Input
+            name="minQuantity"
+            type="number"
+            min="0"
+            step="1"
+            defaultValue={String(props.item?.minQuantity ?? "")}
+          />
+        </Field>
+      </div>
+      <div class="grid grid-cols-4 gap-3">
+        <Field label="価格" class="col-span-2">
           <Input
             name="price"
             type="number"
@@ -66,14 +80,25 @@ export function ItemFields(props: {
             defaultValue={String(props.item?.price ?? "")}
           />
         </Field>
+        <Field label="通貨">
+          <Input
+            name="priceCurrency"
+            maxlength={3}
+            placeholder="JPY"
+            defaultValue={props.item?.priceCurrency ?? ""}
+          />
+        </Field>
         <Field label="購入日">
           <Input name="purchasedAt" type="date" defaultValue={props.item?.purchasedAt ?? ""} />
         </Field>
       </div>
+      <Field label="購入店">
+        <Input name="purchaseStore" defaultValue={props.item?.purchaseStore ?? ""} />
+      </Field>
       {props.withStatus && (
         <Field label="状態">
           <Select name="status">
-            <For each={STATUSES}>
+            <For each={EDITABLE_STATUSES}>
               {(status) => (
                 <option value={status} selected={props.item?.status === status}>
                   {STATUS_LABELS[status]}
@@ -83,8 +108,8 @@ export function ItemFields(props: {
           </Select>
         </Field>
       )}
-      <Field label="メモ">
-        <Input name="notes" defaultValue={props.item?.notes ?? ""} />
+      <Field label="説明">
+        <Input name="description" defaultValue={props.item?.description ?? ""} />
       </Field>
     </>
   );
@@ -119,8 +144,8 @@ export function ClothingFields(props: { clothing?: Clothing | null }) {
       <Field label="素材">
         <Input name="material" defaultValue={props.clothing?.material ?? ""} />
       </Field>
-      <Field label="お手入れ">
-        <Input name="careNote" defaultValue={props.clothing?.careNote ?? ""} />
+      <Field label="服のメモ（お手入れなど）">
+        <Input name="clothingNotes" defaultValue={props.clothing?.notes ?? ""} />
       </Field>
     </>
   );
