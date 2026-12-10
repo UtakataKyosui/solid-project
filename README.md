@@ -49,7 +49,7 @@ These are `fullstack`'s pillars, unchanged — its README teaches each in depth:
 
 ## Testing
 
-Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the session suite in node against the real server runtime, with `void/env` stubbed (`void-env-stub.ts`, live `process.env` reads).
+Two vitest projects, as in `fullstack`: `client` runs the component test in jsdom, `server` runs the session suite in node against the real server runtime, with `void/env` stubbed (`plugins/void-solid/stubs/env.ts`, live `process.env` reads).
 
 ## Usage
 
