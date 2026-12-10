@@ -6,7 +6,7 @@
 // the referenced row, so any id that arrives from a caller and points at
 // another table goes through `requireOwned` before it is written.
 import "server-only";
-import { DateTime, Effect, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import { db, type BatchItem } from "void/db";
 
 /** A D1 query failed. */
@@ -58,10 +58,34 @@ export const firstOrNotFound =
     return row === undefined ? Effect.fail(new NotFound({ entity, id })) : Effect.succeed(row);
   };
 
+/** D1 rejects a statement with more than 100 bound parameters (batching doesn't lift it). */
+export const D1_MAX_BOUND_PARAMETERS = 100;
+
+export const chunk = <T>(items: readonly T[], size: number): T[][] => {
+  const parts: T[][] = [];
+  for (let at = 0; at < items.length; at += size) parts.push(items.slice(at, at + size));
+  return parts;
+};
+
+/**
+ * One INSERT statement per bounded slice of `rows`, for a table of `columns`
+ * columns (counted in full, since drizzle may bind a default for any omitted
+ * one). Spread the result into a `batch` so the slices stay atomic.
+ */
+export const insertChunks = <Row, S extends Statement>(
+  rows: readonly Row[],
+  columns: number,
+  insert: (part: Row[]) => S,
+): S[] => chunk(rows, Math.max(1, Math.floor(D1_MAX_BOUND_PARAMETERS / columns))).map(insert);
+
+/** Ids per `IN (...)` list, leaving room for the other bound values (user, event, ...). */
+export const ID_LIST_CHUNK = D1_MAX_BOUND_PARAMETERS - 10;
+
 /**
  * Fails with `NotFound` for the first id that `find` does not return. `find`
  * must select only rows the user owns, e.g.
  * `(ids) => db.select({ id: items.id }).from(items).where(and(eq(items.userId, u), inArray(items.id, ids)))`.
+ * It is called once per `ID_LIST_CHUNK` ids to stay under D1's parameter cap.
  */
 export const requireOwned = (
   entity: string,
@@ -70,10 +94,10 @@ export const requireOwned = (
 ): Effect.Effect<void, DbError | NotFound> => {
   const wanted = [...new Set(ids.filter((id): id is string => id != null))];
   if (wanted.length === 0) return Effect.void;
-  return query(() => find(wanted)).pipe(
-    Effect.flatMap((rows) => {
-      const found = new Set(rows.map((row) => row.id));
-      const missing = wanted.find((id) => !found.has(id));
+  return Effect.forEach(chunk(wanted, ID_LIST_CHUNK), (part) => query(() => find(part))).pipe(
+    Effect.flatMap((found) => {
+      const owned = new Set(found.flat().map((row) => row.id));
+      const missing = wanted.find((id) => !owned.has(id));
       return missing === undefined
         ? Effect.void
         : Effect.fail(new NotFound({ entity, id: missing }));
@@ -88,5 +112,16 @@ export const decode = <S extends Schema.Constraint>(schema: S) => {
     parse(input).pipe(Effect.mapError((error) => new InvalidInput({ reason: error.message })));
 };
 
-/** `YYYY-MM-DD`. */
-export const DateOnly = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
+const isCalendarDay = (value: string): boolean => {
+  const parsed = DateTime.make(value);
+  // Impossible days (2026-02-30) roll over to the next month, so a day that
+  // doesn't survive the round trip isn't a real one.
+  return (
+    Option.isSome(parsed) && DateTime.formatIso(DateTime.toUtc(parsed.value)).startsWith(value)
+  );
+};
+
+/** `YYYY-MM-DD`, and a day that exists. */
+export const DateOnly = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)).check(
+  Schema.makeFilter((value: string) => isCalendarDay(value) || "not a calendar day"),
+);

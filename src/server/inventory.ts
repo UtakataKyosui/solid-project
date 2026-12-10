@@ -15,6 +15,7 @@ import {
   decode,
   DateOnly,
   firstOrNotFound,
+  insertChunks,
   newId,
   query,
   requireOwned,
@@ -298,7 +299,11 @@ export const setItemTags = Effect.fn("setItemTags")(function* (
     db.delete(itemTags).where(eq(itemTags.itemId, itemId)),
   ];
   if (wanted.length > 0) {
-    writes.push(db.insert(itemTags).values(wanted.map((tagId) => ({ itemId, tagId }))));
+    writes.push(
+      ...insertChunks(wanted, 2, (part) =>
+        db.insert(itemTags).values(part.map((tagId) => ({ itemId, tagId }))),
+      ),
+    );
   }
   yield* batch(writes);
   return wanted;

@@ -14,6 +14,7 @@ import {
   DateOnly,
   decode,
   firstOrNotFound,
+  insertChunks,
   newId,
   query,
   requireOwned,
@@ -87,7 +88,11 @@ export const createOutfit = Effect.fn("createOutfit")(function* (userId: string,
     db.insert(outfits).values({ id, userId, name: data.name, notes: data.notes ?? null }),
   ];
   if (itemIds.length > 0) {
-    writes.push(db.insert(outfitItems).values(itemIds.map((itemId) => ({ outfitId: id, itemId }))));
+    writes.push(
+      ...insertChunks(itemIds, 2, (part) =>
+        db.insert(outfitItems).values(part.map((itemId) => ({ outfitId: id, itemId }))),
+      ),
+    );
   }
   yield* batch(writes);
   return yield* getOutfit(userId, id);
@@ -106,7 +111,11 @@ export const setOutfitItems = Effect.fn("setOutfitItems")(function* (
     db.delete(outfitItems).where(eq(outfitItems.outfitId, outfitId)),
   ];
   if (wanted.length > 0) {
-    writes.push(db.insert(outfitItems).values(wanted.map((itemId) => ({ outfitId, itemId }))));
+    writes.push(
+      ...insertChunks(wanted, 2, (part) =>
+        db.insert(outfitItems).values(part.map((itemId) => ({ outfitId, itemId }))),
+      ),
+    );
   }
   yield* batch(writes);
   return yield* getOutfit(userId, outfitId);
@@ -138,7 +147,9 @@ export const logOutfitWear = Effect.fn("logOutfitWear")(function* (
   const outfit = yield* getOutfit(userId, outfitId);
   if (outfit.itemIds.length === 0) return [] satisfies WearLog[];
   const rows = outfit.itemIds.map((itemId) => ({ id: newId(), userId, itemId, wornOn: day }));
-  yield* query(() => db.insert(wearLogs).values(rows));
+  const [first, ...rest] = insertChunks(rows, 4, (part) => db.insert(wearLogs).values(part));
+  // `outfit.itemIds` is non-empty here, so there is always a first statement.
+  yield* batch([first!, ...rest]);
   return rows satisfies WearLog[];
 });
 

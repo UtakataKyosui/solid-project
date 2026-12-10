@@ -1,7 +1,8 @@
 // A real SQLite database for the query-layer tests, standing in for Void's
 // Cloudflare D1: `node:sqlite` in memory, the migrations from db/migrations
 // applied as written, foreign keys on (as in D1), and a Drizzle client in front
-// whose `batch` is atomic like D1's.
+// whose `batch` is atomic like D1's and which refuses more than 100 bound
+// parameters per statement, the D1 cap SQLite itself doesn't have.
 //
 // The tests mock both `void/db` and `@schema` with `queryModule()` (the client,
 // Drizzle's operators and db/schema.ts in one module — the vite config aliases
@@ -47,7 +48,15 @@ interface ProxyQuery {
   method: Method;
 }
 
+/** D1 rejects a statement with more than 100 bound parameters; SQLite itself allows far more. */
+const D1_MAX_BOUND_PARAMETERS = 100;
+
 function execute({ sql, params, method }: ProxyQuery): { rows: unknown[] } {
+  if (params.length > D1_MAX_BOUND_PARAMETERS) {
+    throw new Error(
+      `too many SQL variables: ${params.length} bound parameters (D1 allows ${D1_MAX_BOUND_PARAMETERS})`,
+    );
+  }
   const statement = current.prepare(sql);
   if (method === "run") {
     statement.run(...(params as never[]));

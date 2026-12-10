@@ -8,13 +8,16 @@
 import "server-only";
 import { eventItems, eventOutfits, events } from "@schema";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { and, asc, db, eq, gte, lt, notInArray } from "void/db";
+import { and, asc, db, eq, gte, inArray, lt } from "void/db";
 import { requireItems } from "./inventory";
 import {
   batch,
   decode,
   firstOrNotFound,
+  ID_LIST_CHUNK,
   InvalidInput,
+  chunk,
+  insertChunks,
   newId,
   query,
   type Statement,
@@ -152,11 +155,17 @@ export const createEvent = Effect.fn("createEvent")(function* (userId: string, i
   ];
   if (outfitIds.length > 0) {
     writes.push(
-      db.insert(eventOutfits).values(outfitIds.map((outfitId) => ({ eventId: id, outfitId }))),
+      ...insertChunks(outfitIds, 2, (part) =>
+        db.insert(eventOutfits).values(part.map((outfitId) => ({ eventId: id, outfitId }))),
+      ),
     );
   }
   if (itemIds.length > 0) {
-    writes.push(db.insert(eventItems).values(itemIds.map((itemId) => ({ eventId: id, itemId }))));
+    writes.push(
+      ...insertChunks(itemIds, 3, (part) =>
+        db.insert(eventItems).values(part.map((itemId) => ({ eventId: id, itemId }))),
+      ),
+    );
   }
   yield* batch(writes);
   return yield* getEvent(userId, id);
@@ -214,7 +223,11 @@ export const setEventOutfits = Effect.fn("setEventOutfits")(function* (
     db.delete(eventOutfits).where(eq(eventOutfits.eventId, eventId)),
   ];
   if (wanted.length > 0) {
-    writes.push(db.insert(eventOutfits).values(wanted.map((outfitId) => ({ eventId, outfitId }))));
+    writes.push(
+      ...insertChunks(wanted, 2, (part) =>
+        db.insert(eventOutfits).values(part.map((outfitId) => ({ eventId, outfitId }))),
+      ),
+    );
   }
   yield* batch(writes);
   return yield* getEvent(userId, eventId);
@@ -232,22 +245,31 @@ export const setPackingList = Effect.fn("setPackingList")(function* (
   const wanted = [...new Set(itemIds)];
   yield* getEvent(userId, eventId);
   yield* requireItems(userId, wanted);
-  const dropped =
-    wanted.length === 0
-      ? db.delete(eventItems).where(eq(eventItems.eventId, eventId))
-      : db
-          .delete(eventItems)
-          .where(and(eq(eventItems.eventId, eventId), notInArray(eventItems.itemId, wanted)));
-  const writes: [Statement, ...Statement[]] = [dropped];
-  if (wanted.length > 0) {
-    writes.push(
+  // Delete what is no longer listed by id, in bounded `IN` lists (a `NOT IN`
+  // over the whole list would hit D1's parameter cap).
+  const current = yield* query(() =>
+    db
+      .select({ itemId: eventItems.itemId })
+      .from(eventItems)
+      .where(eq(eventItems.eventId, eventId)),
+  );
+  const keep = new Set(wanted);
+  const dropped = current.map((row) => row.itemId).filter((itemId) => !keep.has(itemId));
+  const writes: Statement[] = [
+    ...chunk(dropped, ID_LIST_CHUNK).map((part) =>
+      db
+        .delete(eventItems)
+        .where(and(eq(eventItems.eventId, eventId), inArray(eventItems.itemId, part))),
+    ),
+    ...insertChunks(wanted, 3, (part) =>
       db
         .insert(eventItems)
-        .values(wanted.map((itemId) => ({ eventId, itemId })))
+        .values(part.map((itemId) => ({ eventId, itemId })))
         .onConflictDoNothing(),
-    );
-  }
-  yield* batch(writes);
+    ),
+  ];
+  const [first, ...rest] = writes;
+  if (first) yield* batch([first, ...rest]);
   return yield* getEvent(userId, eventId);
 });
 

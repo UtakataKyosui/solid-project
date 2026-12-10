@@ -312,3 +312,62 @@ describe("events", () => {
     expect(await failure(getOutfit("u1", mine.id))).toMatchObject({ _tag: "NotFound" });
   });
 });
+
+describe("D1's 100 bound-parameter limit", () => {
+  const many = async (n: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++) ids.push((await run(createItem("u1", { name: `item ${i}` }))).id);
+    return ids;
+  };
+
+  it("handles a packing list, tags and an outfit of 120 items", async () => {
+    const ids = await many(120);
+    const event = await run(createEvent("u1", { title: "move", startsAt: "2026-12-20T00:00:00Z" }));
+
+    const packed = await run(setPackingList("u1", event.id, ids));
+    expect(packed.packing).toHaveLength(120);
+    // Shrinking drops the 20 that are no longer listed, in bounded statements.
+    expect((await run(setPackingList("u1", event.id, ids.slice(0, 100)))).packing).toHaveLength(
+      100,
+    );
+    expect((await run(setPackingList("u1", event.id, []))).packing).toHaveLength(0);
+
+    const outfit = await run(createOutfit("u1", { name: "all", itemIds: ids }));
+    expect(outfit.itemIds).toHaveLength(120);
+    const worn = await run(logOutfitWear("u1", outfit.id, "2026-12-06"));
+    expect(worn).toHaveLength(120);
+
+    const tags = [];
+    for (let i = 0; i < 101; i++) tags.push((await run(createTag("u1", { name: `t${i}` }))).id);
+    expect(await run(setItemTags("u1", ids[0], tags))).toHaveLength(101);
+    expect((await run(getItem("u1", ids[0]))).tagIds).toHaveLength(101);
+  });
+
+  it("still reports the one id that isn't yours among many", async () => {
+    const mine = await many(100);
+    const theirs = await run(createItem("u2", { name: "theirs" }));
+    const event = await run(createEvent("u1", { title: "x", startsAt: "2026-12-20T00:00:00Z" }));
+
+    expect(await failure(setPackingList("u1", event.id, [...mine, theirs.id]))).toMatchObject({
+      _tag: "NotFound",
+      id: theirs.id,
+    });
+  });
+});
+
+describe("date-only values", () => {
+  it("rejects impossible calendar days but accepts real ones", async () => {
+    const item = await run(createItem("u1", { name: "x" }));
+    for (const wornOn of ["2026-02-30", "2026-99-99", "2027-02-29", "2026-00-10"]) {
+      expect(await failure(logWear("u1", { itemId: item.id, wornOn }))).toMatchObject({
+        _tag: "InvalidInput",
+      });
+    }
+    expect(await failure(createItem("u1", { name: "y", purchasedAt: "2026-02-30" }))).toMatchObject(
+      {
+        _tag: "InvalidInput",
+      },
+    );
+    await run(logWear("u1", { itemId: item.id, wornOn: "2028-02-29" }));
+  });
+});
