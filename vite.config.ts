@@ -4,8 +4,7 @@ import { fileRoutes } from "filesystem-routing/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
-import solid from "@solidjs/vite-plugin";
-import { voidPlugin } from "void";
+import { voidSolid } from "./plugins/void-solid";
 
 // The Tauri CLI sets TAURI_ENV_* variables for `beforeDevCommand` /
 // `beforeBuildCommand` (see src-tauri/tauri.conf.json). A Tauri webview loads
@@ -18,8 +17,8 @@ const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 // the phone's webview can reach them.
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 // Void targets Cloudflare Workers. The Tauri shell and the unit tests run
-// without it, and the Workers-only modules `void/env` and `void/db` fall back
-// to the stubs below.
+// without it; `voidSolid({ void: false })` then stubs the Workers-only modules
+// `void/env`, `void/db` and `@schema`.
 const useVoid = !isTauri && !process.env.VITEST;
 
 // Client start mode prerenders the shell through the built server handler,
@@ -36,18 +35,6 @@ export default defineConfig({
   clearScreen: isTauri ? false : undefined,
   resolve: {
     tsconfigPaths: true,
-    alias: useVoid
-      ? undefined
-      : [
-          {
-            find: /^void\/env$/,
-            replacement: fileURLToPath(new URL("./void-env-stub.ts", import.meta.url)),
-          },
-          {
-            find: /^(void\/db|@schema)$/,
-            replacement: fileURLToPath(new URL("./void-db-stub.ts", import.meta.url)),
-          },
-        ],
   },
   staged: {
     "*": "vp check --fix",
@@ -65,36 +52,39 @@ export default defineConfig({
   // every request to this handler); Tauri builds emit client assets to
   // dist/client and the request handler to dist/server.
   plugins: lazyPlugins(() => [
-    // Cloudflare Workers build, bindings, and typed env (`void/env`); it must
-    // come before the framework plugins.
-    ...(useVoid ? [voidPlugin()] : []),
-    // Generates src/routeTree.gen.ts from src/routes; must be registered
-    // before solid(). Each route's component compiles to a lazy chunk that
-    // resolves at the read point during hydration (the router commits the
-    // server's matches from Solid's hydration registry before rendering), so
-    // no chunk-preload manifest from TanStack's start layer is needed.
-    tanstackRouter({ target: "solid", autoCodeSplitting: true }),
-    solid({
-      start: {
-        middleware: "./src/middleware.ts",
-        // Per-request SSR preparation: builds this request's TanStack
-        // router + Query cache and runs the loaders (see src/setup.tsx).
-        // Ignored when `ssr` is false.
-        serverRenderSetup: "./src/setup.tsx",
-        // Typed env is on by convention: ./env.ts is probed automatically.
-        // (Set the top-level `env: false` option to opt out.)
+    // plugins/void-solid: Void's Cloudflare Workers build, bindings and typed
+    // env (`void/env`) first, then the Solid 2.0 plugin; the Workers-only
+    // modules are stubbed when Void is off.
+    ...voidSolid({
+      void: useVoid,
+      // Generates src/routeTree.gen.ts from src/routes; must be registered
+      // before solid(). Each route's component compiles to a lazy chunk that
+      // resolves at the read point during hydration (the router commits the
+      // server's matches from Solid's hydration registry before rendering),
+      // so no chunk-preload manifest from TanStack's start layer is needed.
+      beforeSolid: [tanstackRouter({ target: "solid", autoCodeSplitting: true })],
+      solid: {
+        start: {
+          middleware: "./src/middleware.ts",
+          // Per-request SSR preparation: builds this request's TanStack
+          // router + Query cache and runs the loaders (see src/setup.tsx).
+          // Ignored when `ssr` is false.
+          serverRenderSetup: "./src/setup.tsx",
+          // Typed env is on by convention: ./env.ts is probed automatically.
+          // (Set the top-level `env: false` option to opt out.)
+        },
+        // Set to false for a static shell + API server: pages render on the
+        // client while server functions, sessions, and API routes keep working.
+        // Tauri builds are client-rendered (see `isTauri` above).
+        ssr: !isTauri,
+        // Typed env belongs to Void (env.ts, `void/env`).
+        env: false,
+        // Dev-only: capture control at /__solid/diagnostics (see AGENTS.md).
+        diagnostics: true,
+        // The serverSetup module runs in the handler graph before any dispatch:
+        // it registers the Query single-flight collector.
+        serverFunctions: { serverSetup: "./src/server-config.ts" },
       },
-      // Set to false for a static shell + API server: pages render on the
-      // client while server functions, sessions, and API routes keep working.
-      // Tauri builds are client-rendered (see `isTauri` above).
-      ssr: !isTauri,
-      // Typed env belongs to Void (env.ts, `void/env`).
-      env: false,
-      // Dev-only: capture control at /__solid/diagnostics (see AGENTS.md).
-      diagnostics: true,
-      // The serverSetup module runs in the handler graph before any dispatch:
-      // it registers the Query single-flight collector.
-      serverFunctions: { serverSetup: "./src/server-config.ts" },
     }),
     tailwindcss(),
     // API routes only — TanStack owns src/routes, so the file-system router
@@ -123,6 +113,14 @@ export default defineConfig({
     // component tests run in a DOM against the browser build, server-runtime
     // tests (the session suite) run in node against the real server build.
     projects: [
+      {
+        extends: true,
+        test: {
+          name: "plugins",
+          environment: "node",
+          include: ["plugins/**/*.test.ts"],
+        },
+      },
       {
         extends: true,
         test: {
