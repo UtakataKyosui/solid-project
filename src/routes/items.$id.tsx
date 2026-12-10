@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/solid-query";
 import { Link, createFileRoute } from "@tanstack/solid-router";
-import { Show, isPending } from "solid-js";
+import { For, Show, createSignal, isPending } from "solid-js";
 
 import { Boundary } from "../components/Boundary";
 import { ClothingFields, ItemFields } from "../components/ItemFields";
@@ -9,9 +9,17 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { dayOf, today } from "../lib/format";
-import { discardItemById, editItem } from "../lib/inventory";
+import { disposeItemById, editItem } from "../lib/inventory";
+import type { DisposalReason } from "../lib/inventory";
 import { readItem } from "../lib/item-form";
-import { STATUS_LABELS, pathLabel } from "../lib/labels";
+import {
+  DISPOSAL_LABELS,
+  DISPOSAL_REASONS,
+  STATUS_LABELS,
+  isDisposalReason,
+  pathLabel,
+} from "../lib/labels";
+import { Select } from "../components/ui/select";
 import {
   categoriesQuery,
   itemQuery,
@@ -57,7 +65,10 @@ function ItemDetail() {
   const edit = useMutation(() => ({
     mutationFn: (input: Parameters<typeof editItem>[0]) => editItem(input),
   }));
-  const discard = useMutation(() => ({ mutationFn: (id: string) => discardItemById(id) }));
+  const [reason, setReason] = createSignal<DisposalReason>("discarded");
+  const discard = useMutation(() => ({
+    mutationFn: (input: Parameters<typeof disposeItemById>[0]) => disposeItemById(input),
+  }));
   const wear = useMutation(() => ({
     mutationFn: (input: Parameters<typeof wearItem>[0]) => wearItem(input),
   }));
@@ -76,9 +87,19 @@ function ItemDetail() {
               .join(" ・ ") || "場所・カテゴリ未設定"}
           </p>
         </div>
-        <Badge variant={item.data.status === "disposed" ? "secondary" : "default"}>
-          {STATUS_LABELS[item.data.status]}
-        </Badge>
+        <div class="flex flex-col items-end gap-1">
+          <Badge variant={item.data.status === "disposed" ? "secondary" : "default"}>
+            {STATUS_LABELS[item.data.status]}
+          </Badge>
+          <Show when={item.data.disposalReason}>
+            {(why) => (
+              <span class="text-xs text-muted-foreground">
+                {DISPOSAL_LABELS[why()]}
+                {item.data.disposalDate ? `（${item.data.disposalDate}）` : ""}
+              </span>
+            )}
+          </Show>
+        </div>
       </header>
 
       <Show when={item.data.clothing}>
@@ -152,11 +173,22 @@ function ItemDetail() {
                 保存
               </Button>
               <Show when={item.data.status !== "disposed"}>
+                <Select
+                  aria-label="処分の理由"
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (isDisposalReason(value)) setReason(value);
+                  }}
+                >
+                  <For each={DISPOSAL_REASONS}>
+                    {(value) => <option value={value}>{DISPOSAL_LABELS[value]}</option>}
+                  </For>
+                </Select>
                 <Button
                   type="button"
                   variant="destructive"
                   disabled={discard.isPending}
-                  onClick={() => discard.mutate(params().id)}
+                  onClick={() => discard.mutate({ id: params().id, reason: reason() })}
                 >
                   処分する
                 </Button>

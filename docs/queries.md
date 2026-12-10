@@ -27,8 +27,17 @@ failures are tagged errors (`NotFound`, `InvalidInput`, `DbError`), handled with
 - **Status** uses `@utakatakyosui/btsu`'s vocabulary (`active`, `lent`, `lost`,
   `disposed`, `archived`) and its `canTransition` rules; `lent` needs a loan
   record, which the app does not keep yet, so it is not set by a plain edit.
+- **Field rules** are the packages' own: names, descriptions, units, stores,
+  currency codes and garment labels are checked with btsu's and huku's zod
+  schemas (`fromZod` in `inventory.ts`). `price` is in the currency's minor
+  units (JPY 1500 is 1500); `priceCurrency` defaults to `JPY`.
+- **Garments (服)** are an item plus its `clothes` row; huku's `Garment` fields
+  are `name` (the item's), `brand`, `size`, `color`, `material` and `notes`.
+  `season` is this app's own. huku's free-form `category` label is the item's
+  category here (a tree in the `categories` table).
 - **Soft delete.** Items are disposed with `status: "disposed"` (hidden from
-  `listItems` by default; terminal in btsu). Outfits and events are deleted for real; their links
+  `listItems` by default; terminal in btsu) and keep huku's disposal record
+  (`disposalReason`: `given` / `sold` / `discarded` / `other`, `disposalDate`). Outfits and events are deleted for real; their links
   go with them (cascade).
 - **Time.** Timestamps are UTC ISO-8601 strings; `schedule.ts` normalizes input
   (offsets included) so range filters are plain string comparisons. Days are

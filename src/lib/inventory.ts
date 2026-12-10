@@ -15,7 +15,7 @@ import {
   createCategory,
   createItem,
   createLocation,
-  discardItem,
+  disposeItem,
   getItem as findItem,
   listCategories,
   listClothes,
@@ -35,8 +35,9 @@ export type {
 } from "../server/inventory";
 
 import type { ItemStatus } from "@utakatakyosui/btsu/models";
+import type { DisposalReason } from "@utakatakyosui/huku";
 
-export type { ItemStatus };
+export type { DisposalReason, ItemStatus };
 export type Season = "spring_autumn" | "summer" | "winter" | "all";
 
 export interface ClothingInput {
@@ -45,19 +46,27 @@ export interface ClothingInput {
   size?: string | null;
   brand?: string | null;
   material?: string | null;
-  careNote?: string | null;
+  notes?: string | null;
 }
 
 export interface NewItemInput {
   name: string;
   categoryId?: string | null;
   locationId?: string | null;
+  description?: string | null;
   quantity?: number;
+  /** "pack", "本": 1..20 characters. */
+  unit?: string | null;
+  /** Restock below this. */
+  minQuantity?: number | null;
   status?: ItemStatus;
+  /** In the currency's minor units (JPY 1500 is 1500). */
   price?: number | null;
+  /** ISO 4217, `JPY` unless given. */
+  priceCurrency?: string;
   /** `YYYY-MM-DD` */
   purchasedAt?: string | null;
-  notes?: string | null;
+  purchaseStore?: string | null;
   clothing?: ClothingInput;
 }
 
@@ -102,10 +111,20 @@ export async function editItem(input: { id: string; patch: ItemPatchInput }) {
   return reload({ revalidate: ["items"] });
 }
 
-/** The soft delete: the item stays for history but leaves the default lists. */
-export async function discardItemById(id: string) {
+/**
+ * The soft delete: the item stays for history but leaves the default lists,
+ * with why and when it left (`discarded` and today by default).
+ */
+export async function disposeItemById(input: {
+  id: string;
+  reason?: DisposalReason;
+  /** `YYYY-MM-DD` */
+  date?: string;
+}) {
   "use server";
-  await runForUser((userId) => discardItem(userId, id));
+  await runForUser((userId) =>
+    disposeItem(userId, input.id, { reason: input.reason, date: input.date }),
+  );
   return reload({ revalidate: ["items"] });
 }
 
