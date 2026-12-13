@@ -9,16 +9,56 @@
 // domain tables point at `users` (db/schema.ts), so a Better Auth user and
 // its `users` row share one id: the row is created in the `user.create.after`
 // hook below.
+//
+// The same instance is also the OAuth 2.1 authorization server for the
+// built-in MCP server at /mcp (the `jwt` and `mcp` plugins): an agent such as
+// Claude registers itself, sends the user here to sign in and approve on
+// /oauth/consent, and gets a short-lived JWT access token bound to /mcp.
+import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
+import { jwt } from "better-auth/plugins";
 import { defineAuth } from "void/auth";
+
+import { MCP_SCOPES } from "./src/lib/mcp-scopes";
 
 const MAX_NAME = 50;
 
-export default defineAuth(({ defaults }) => ({
+export default defineAuth(({ defaults, request }) => ({
   ...defaults,
   // Void enables email/password by default; accounts here are passkey-only.
   emailAndPassword: { enabled: false },
+  // The jwt plugin's own /token hands a session's JWT to the browser; nothing
+  // here uses it, and MCP clients get theirs from /oauth2/token instead.
+  disabledPaths: ["/token"],
   plugins: [
+    // Signs the OAuth access tokens; the keys live in the `jwks` table.
+    // `disableSettingJwtHeader` keeps it off ordinary session responses.
+    jwt({ disableSettingJwtHeader: true }),
+    mcp({
+      // Void builds this instance per request with the request's origin as
+      // its base URL, so the MCP resource follows the same origin.
+      resource: `${new URL(request.url).origin}/mcp`,
+      // Both are Void routes (routes/oauth/) that pass the signed request on
+      // to the /login and /oauth/consent pages; see src/lib/oauth-query.ts.
+      loginPage: "/oauth/sign-in",
+      consentPage: "/oauth/approve",
+      scopes: [...MCP_SCOPES, "offline_access"],
+      // MCP clients register themselves (RFC 7591). Every client still needs
+      // a signed-in user to approve it on the consent page, and can only ask
+      // for the app's own scopes.
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationDefaultScopes: [...MCP_SCOPES, "offline_access"],
+      clientRegistrationAllowedScopes: [...MCP_SCOPES, "offline_access"],
+      // Tokens always act for a signed-in user who approved the client; no
+      // client-only (`client_credentials`) tokens.
+      grantTypes: ["authorization_code", "refresh_token"],
+      // A rotated refresh token can't be replayed.
+      refreshTokenReuseInterval: 0,
+      // The instance is rebuilt per request; seed the /mcp resource row once
+      // per isolate rather than on every request.
+      resourceSeedScope: "process",
+    }),
     passkey({
       rpName: "モノ・服・予定",
       // A discoverable credential is what lets sign-in skip the username.
