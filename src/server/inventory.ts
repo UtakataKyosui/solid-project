@@ -276,7 +276,12 @@ export const getItem = Effect.fn("getItem")(function* (userId: string, id: strin
 
 const withoutItemId = ({ itemId: _itemId, ...rest }: typeof clothes.$inferSelect): Clothing => rest;
 
-export const createItem = Effect.fn("createItem")(function* (userId: string, input: unknown) {
+/** `id` lets a caller fix the new item's id ahead of time (see suggestions.ts). */
+export const createItem = Effect.fn("createItem")(function* (
+  userId: string,
+  input: unknown,
+  id: string = newId(),
+) {
   const data = yield* decodeNewItem(input);
   // Lending is its own operation in btsu (it needs a loan record); not here.
   if (data.status === "lent") {
@@ -285,7 +290,6 @@ export const createItem = Effect.fn("createItem")(function* (userId: string, inp
   yield* ownedCategory(userId, [data.categoryId]);
   yield* ownedLocation(userId, [data.locationId]);
 
-  const id = newId();
   const now = yield* timestamp;
   const writes: [Statement, ...Statement[]] = [
     db.insert(items).values({

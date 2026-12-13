@@ -200,10 +200,16 @@ export const getRoutine = Effect.fn("getRoutine")(function* (userId: string, id:
   return { ...toRoutine(row, task), records } satisfies RoutineDetail;
 });
 
-export const createRoutine = Effect.fn("createRoutine")(function* (userId: string, input: unknown) {
+/** `id` lets a caller fix the new routine's id ahead of time (see suggestions.ts). */
+export const createRoutine = Effect.fn("createRoutine")(function* (
+  userId: string,
+  input: unknown,
+  id?: string,
+) {
   const data = yield* decodeNewRoutine(input);
   yield* requireItems(userId, data.itemId ? [data.itemId] : []);
-  const ctx = yield* opContext;
+  const base = yield* opContext;
+  const ctx: OpContext = id === undefined ? base : { ...base, ids: { generate: () => id } };
   const task = yield* fromResult(
     createTask(
       {
