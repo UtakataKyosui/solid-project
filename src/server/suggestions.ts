@@ -17,10 +17,10 @@
 // suggestion's own id, so that check can find it and a retry can't add a
 // second copy.
 import "server-only";
-import { items, outfits, routines, suggestions } from "@schema";
+import { items, outfits, routines, suggestions, users } from "@schema";
 import { DisposalReasonSchema } from "@utakatakyosui/huku";
 import { Effect, Schema } from "effect";
-import { and, count, db, desc, eq, inArray } from "void/db";
+import { and, count, db, desc, eq, inArray, lt, sql } from "void/db";
 import { createItem, disposeItem, requireItems, updateItem } from "./inventory";
 import { createRoutine } from "./routines";
 import { createOutfit } from "./wardrobe";
@@ -200,34 +200,48 @@ export const createSuggestion = Effect.fn("createSuggestion")(function* (
     yield* requireItems(userId, [data.targetId]);
   }
 
-  const [pending] = yield* query(() =>
+  const id = newId();
+  const createdAt = yield* timestamp;
+  const value = <T>(v: T, name: string) => sql<T>`${v}`.as(name);
+  // One statement: the row goes in only while the inbox holds fewer than
+  // MAX_PENDING pending suggestions, so concurrent proposals can't both slip
+  // past a separate count. It selects from the person's own `users` row.
+  const pendingCount = db
+    .select({ n: count() })
+    .from(suggestions)
+    .where(and(eq(suggestions.userId, userId), eq(suggestions.status, "pending")));
+  const inserted = yield* query(() =>
     db
-      .select({ n: count() })
-      .from(suggestions)
-      .where(and(eq(suggestions.userId, userId), eq(suggestions.status, "pending"))),
+      .insert(suggestions)
+      .select(
+        db
+          .select({
+            id: value(id, "id"),
+            userId: value(userId, "user_id"),
+            kind: value(data.kind, "kind"),
+            targetId: value(
+              TARGETS_ITEM.has(data.kind) ? (data.targetId ?? null) : null,
+              "target_id",
+            ),
+            payload: value(payload, "payload"),
+            reason: value(data.reason, "reason"),
+            source: value(source.id, "source"),
+            sourceName: value(source.name ?? null, "source_name"),
+            status: value("pending" as const, "status"),
+            resultId: value(null, "result_id"),
+            createdAt: value(createdAt, "created_at"),
+            resolvedAt: value(null, "resolved_at"),
+          })
+          .from(users)
+          .where(and(eq(users.id, userId), lt(pendingCount, MAX_PENDING))),
+      )
+      .returning({ id: suggestions.id }),
   );
-  if ((pending?.n ?? 0) >= MAX_PENDING) {
+  if (inserted.length === 0) {
     return yield* new InvalidInput({
       reason: `the inbox already holds ${MAX_PENDING} pending suggestions; wait for some to be resolved`,
     });
   }
-
-  const id = newId();
-  const createdAt = yield* timestamp;
-  yield* query(() =>
-    db.insert(suggestions).values({
-      id,
-      userId,
-      kind: data.kind,
-      targetId: TARGETS_ITEM.has(data.kind) ? (data.targetId ?? null) : null,
-      payload,
-      reason: data.reason,
-      source: source.id,
-      sourceName: source.name ?? null,
-      status: "pending",
-      createdAt,
-    }),
-  );
   return yield* getSuggestion(userId, id);
 });
 

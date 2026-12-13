@@ -13,6 +13,7 @@ export const eq = unavailable;
 export const ne = unavailable;
 export const gte = unavailable;
 export const lt = unavailable;
+export const sql = unavailable;
 export const and = unavailable;
 export const asc = unavailable;
 export const desc = unavailable;
