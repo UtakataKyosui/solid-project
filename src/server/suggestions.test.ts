@@ -91,6 +91,43 @@ describe("suggestions", () => {
     expect(await run(listItems("u1"))).toHaveLength(1);
   });
 
+  it("releases a discard that would change the reason when the change did not land", async () => {
+    const soap = await run(createItem("u1", { name: "石けん", quantity: 1 }));
+    await run(
+      acceptSuggestion(
+        "u1",
+        (
+          await run(
+            createSuggestion("u1", chat, {
+              kind: "discard",
+              targetId: soap.id,
+              payload: { reason: "discarded" },
+              reason: "古い",
+            }),
+          )
+        ).id,
+      ),
+    );
+    const regive = await run(
+      createSuggestion("u1", chat, {
+        kind: "discard",
+        targetId: soap.id,
+        payload: { reason: "given" },
+        reason: "実は譲った",
+      }),
+    );
+    beforeNextStatement(/^update "items"/, () => {
+      throw new Error("network error");
+    });
+
+    await failure(acceptSuggestion("u1", regive.id));
+    expect(await run(getSuggestion("u1", regive.id))).toMatchObject({ status: "pending" });
+    expect((await run(getItem("u1", soap.id))).disposalReason).toBe("discarded");
+
+    await run(acceptSuggestion("u1", regive.id));
+    expect((await run(getItem("u1", soap.id))).disposalReason).toBe("given");
+  });
+
   it("restocks and discards an owned item, and refuses someone else's", async () => {
     const soap = await run(createItem("u1", { name: "石けん", quantity: 0, minQuantity: 1 }));
     const restock = await run(
