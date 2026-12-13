@@ -4,13 +4,49 @@
 // function's `reload()` gives, `resetSessionQueries` does it by hand.
 import { passkeyClient } from "@better-auth/passkey/client";
 import type { QueryClient } from "@tanstack/solid-query";
+import type { BetterAuthClientPlugin } from "better-auth/client";
 import { createAuthClient } from "void/client";
 
+import { currentOAuthQuery } from "./oauth-query";
 import { SESSION_SCOPED } from "./users";
+
+/**
+ * On a page reached in the middle of an MCP client's authorization (an
+ * `?oauth=` value; see ./oauth-query.ts), adds the signed request to every
+ * JSON POST as `oauth_query`. That is how the server knows a sign-in belongs
+ * to the authorization and answers it with where to send the browser next,
+ * which Better Auth's client then follows. The same job as Better Auth's
+ * `oauthProviderClient`, reading the packed value instead of the raw query.
+ */
+const oauthQueryClient = {
+  id: "oauth-query",
+  fetchPlugins: [
+    {
+      id: "oauth-query",
+      name: "oauth-query",
+      hooks: {
+        async onRequest(ctx) {
+          if (ctx.method === "GET" || ctx.method === "DELETE") return;
+          const oauthQuery = currentOAuthQuery();
+          if (!oauthQuery) return;
+          if (typeof ctx.body === "string") {
+            const body: unknown = JSON.parse(ctx.body || "{}");
+            if (typeof body !== "object" || body === null || Array.isArray(body)) return;
+            if ("oauth_query" in body) return;
+            ctx.body = JSON.stringify({ ...body, oauth_query: oauthQuery });
+          } else if (ctx.body === undefined || ctx.body === null) {
+            ctx.body = JSON.stringify({ oauth_query: oauthQuery });
+            ctx.headers.set("content-type", "application/json");
+          }
+        },
+      },
+    },
+  ],
+} satisfies BetterAuthClientPlugin;
 
 export const authClient = createAuthClient({
   basePath: "/api/auth",
-  plugins: [passkeyClient()],
+  plugins: [passkeyClient(), oauthQueryClient],
 });
 
 /**

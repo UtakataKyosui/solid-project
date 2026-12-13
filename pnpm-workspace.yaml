@@ -32,6 +32,11 @@ catalog:
   vite-plus: 1.0.0
 overrides:
   vite@*: "catalog:"
+  # @better-auth/mcp depends on @better-auth/oauth-provider with a caret
+  # range; a newer provider asks for a newer better-auth than the one Void
+  # ships, which would install a second copy. Keep the whole family in step
+  # with Void's better-auth.
+  "@better-auth/oauth-provider": 1.7.29
 peerDependencyRules:
   allowAny:
     - vite

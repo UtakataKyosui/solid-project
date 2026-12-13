@@ -20,6 +20,7 @@ import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
 import { Route as ItemsIndexRouteImport } from './routes/items.index'
 import { Route as ItemsIdRouteImport } from './routes/items.$id'
+import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
 import { Route as UsersIdRouteImport } from './routes/users.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -77,6 +78,11 @@ const ItemsIdRoute = ItemsIdRouteImport.update({
   path: '/items/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersIdRoute = UsersIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/users/$id': typeof UsersIdRoute
   '/events/': typeof EventsIndexRoute
   '/items/': typeof ItemsIndexRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/users/$id': typeof UsersIdRoute
   '/events': typeof EventsIndexRoute
   '/items': typeof ItemsIndexRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/users/$id': typeof UsersIdRoute
   '/events/': typeof EventsIndexRoute
   '/items/': typeof ItemsIndexRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/events/$id'
     | '/items/$id'
+    | '/oauth/consent'
     | '/users/$id'
     | '/events/'
     | '/items/'
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/events/$id'
     | '/items/$id'
+    | '/oauth/consent'
     | '/users/$id'
     | '/events'
     | '/items'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/events/$id'
     | '/items/$id'
+    | '/oauth/consent'
     | '/users/$id'
     | '/events/'
     | '/items/'
@@ -181,6 +193,7 @@ export interface RootRouteChildren {
   UsersRoute: typeof UsersRouteWithChildren
   EventsIdRoute: typeof EventsIdRoute
   ItemsIdRoute: typeof ItemsIdRoute
+  OauthConsentRoute: typeof OauthConsentRoute
   EventsIndexRoute: typeof EventsIndexRoute
   ItemsIndexRoute: typeof ItemsIndexRoute
 }
@@ -264,6 +277,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof ItemsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users/$id': {
       id: '/users/$id'
       path: '/$id'
@@ -294,6 +314,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsersRoute: UsersRouteWithChildren,
   EventsIdRoute: EventsIdRoute,
   ItemsIdRoute: ItemsIdRoute,
+  OauthConsentRoute: OauthConsentRoute,
   EventsIndexRoute: EventsIndexRoute,
   ItemsIndexRoute: ItemsIndexRoute,
 }
