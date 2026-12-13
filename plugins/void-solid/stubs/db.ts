@@ -33,3 +33,6 @@ export const wearLogs = { id: "id" };
 export const events = { id: "id" };
 export const eventOutfits = { id: "id" };
 export const eventItems = { id: "id" };
+export const routines = { id: "id" };
+export const routineRecords = { id: "id" };
+export const suggestions = { id: "id" };
