@@ -18,7 +18,7 @@ import {
   listSuggestions,
 } from "./suggestions";
 import { listOutfits } from "./wardrobe";
-import { beforeNextStatement, resetDb } from "./test-db";
+import { beforeNextStatement, execRaw, resetDb } from "./test-db";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
@@ -199,6 +199,27 @@ describe("suggestions", () => {
     const page = await run(listSuggestions("u1", { limit: 100 }));
     expect(page).toHaveLength(100);
     expect(page.every((suggestion) => suggestion.targetName?.startsWith("item "))).toBe(true);
+  });
+
+  it("keeps the pending cap when another proposal lands at the same moment", async () => {
+    const propose = (name: string) =>
+      createSuggestion("u1", claude, { kind: "add_item", payload: { name }, reason: "x" });
+    for (let i = 0; i < MAX_PENDING - 1; i++) await run(propose(`物${i}`));
+    // Another agent's proposal lands just before this one is written.
+    beforeNextStatement(/^insert into "suggestions"/, () =>
+      execRaw(
+        `INSERT INTO suggestions (id, user_id, kind, payload, reason, source, status, created_at)
+         VALUES ('other', 'u1', 'add_item', '{"name":"同時"}', 'x', 'client-other', 'pending', '0')`,
+      ),
+    );
+
+    expect((await failure(propose("あふれる")))._tag).toBe("InvalidInput");
+    expect(await run(listSuggestions("u1", { status: "pending", limit: 100 }))).toHaveLength(
+      MAX_PENDING,
+    );
+    // Room again once one is resolved.
+    await run(dismissSuggestion("u1", "other"));
+    expect((await run(propose("入る"))).status).toBe("pending");
   });
 
   it("refuses a malformed proposal", async () => {
