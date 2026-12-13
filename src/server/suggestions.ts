@@ -317,18 +317,35 @@ const alreadyApplied = (userId: string, row: Row) => {
       );
     case "restock":
     case "discard": {
-      const quantity = (parsePayload(row) as { quantity?: unknown } | null)?.quantity;
+      const payload = (parsePayload(row) ?? {}) as {
+        quantity?: unknown;
+        reason?: unknown;
+        date?: unknown;
+      };
       return Effect.map(
         query(() =>
           db
-            .select({ quantity: items.quantity, status: items.status })
+            .select({
+              quantity: items.quantity,
+              status: items.status,
+              disposalReason: items.disposalReason,
+              disposalDate: items.disposalDate,
+            })
             .from(items)
             .where(and(eq(items.userId, userId), eq(items.id, row.targetId ?? "")))
             .limit(1),
         ),
-        ([item]) =>
-          item !== undefined &&
-          (row.kind === "discard" ? item.status === "disposed" : item.quantity === quantity),
+        ([item]) => {
+          if (item === undefined) return false;
+          if (row.kind === "restock") return item.quantity === payload.quantity;
+          // An already-disposed item is disposed before and after, so only the
+          // proposed reason and date show whether the change landed.
+          return (
+            item.status === "disposed" &&
+            (payload.reason === undefined || item.disposalReason === payload.reason) &&
+            (payload.date === undefined || item.disposalDate === payload.date)
+          );
+        },
       );
     }
   }
