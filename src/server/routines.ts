@@ -38,7 +38,7 @@ import {
   type UpcomingOccurrence,
 } from "@utakatakyosui/kurashi/core";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { and, asc, db, desc, eq, ne } from "void/db";
+import { and, asc, db, desc, eq, isNull, ne } from "void/db";
 import { requireItems } from "./inventory";
 import {
   DateOnly,
@@ -347,12 +347,31 @@ export const setRoutineStatus = Effect.fn("setRoutineStatus")(function* (
   const task = yield* toTask(row);
   const ctx = yield* opContext;
   const next = yield* fromResult(transitions[change](task, ctx));
-  yield* query(() =>
+  // The change was computed from `row`, so it applies only while the routine
+  // still has that status and occurrence. Otherwise another device moved it
+  // (completed it, say) and writing this stale due date would point the
+  // routine back at an occurrence that is already recorded.
+  const [updated] = yield* query(() =>
     db
       .update(routines)
       .set({ status: next.status, nextDueDate: next.nextDueDate, updatedAt: next.updatedAt })
-      .where(and(eq(routines.userId, userId), eq(routines.id, id))),
+      .where(
+        and(
+          eq(routines.userId, userId),
+          eq(routines.id, id),
+          eq(routines.status, row.status),
+          row.nextDueDate === null
+            ? isNull(routines.nextDueDate)
+            : eq(routines.nextDueDate, row.nextDueDate),
+        ),
+      )
+      .returning({ id: routines.id }),
   );
+  if (!updated) {
+    return yield* Effect.fail(
+      new RoutineConflict({ reason: "The routine changed while it was being updated" }),
+    );
+  }
   return yield* getRoutine(userId, id);
 });
 

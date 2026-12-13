@@ -21,7 +21,7 @@ import {
   upcomingRoutines,
   updateRoutine,
 } from "./routines";
-import { resetDb } from "./test-db";
+import { beforeNextStatement, execRaw, resetDb } from "./test-db";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
@@ -133,6 +133,33 @@ describe("routines", () => {
     await run(setRoutineStatus("u1", routine.id, "archive"));
     expect(await run(listRoutines("u1"))).toEqual([]);
     expect(await run(listRoutines("u1", { status: "archived" }))).toHaveLength(1);
+  });
+
+  it("refuses a status change when the routine moved underneath it", async () => {
+    const routine = await run(
+      createRoutine("u1", { title: "植木の水やり", schedule: weekly("2026-12-14", [1]) }),
+    );
+    // Another device completes the 12-14 occurrence after the pause read the row.
+    beforeNextStatement(/^update "routines" set "status"/, () =>
+      execRaw(
+        `INSERT INTO routine_records (id, user_id, routine_id, occurrence_date, outcome, recorded_at)
+         VALUES ('r-other', 'u1', '${routine.id}', '2026-12-14', 'completed', 0);
+         UPDATE routines SET next_due_date = '2026-12-21' WHERE id = '${routine.id}';`,
+      ),
+    );
+
+    const conflict = await failure(setRoutineStatus("u1", routine.id, "pause"));
+    expect(conflict._tag).toBe("RoutineConflict");
+
+    // The other device's advance stands, and a retry works from it.
+    expect(await run(getRoutine("u1", routine.id))).toMatchObject({
+      status: "active",
+      nextDueDate: "2026-12-21",
+    });
+    expect((await run(setRoutineStatus("u1", routine.id, "pause"))).status).toBe("paused");
+    const resumed = await run(setRoutineStatus("u1", routine.id, "resume"));
+    expect(resumed.status).toBe("active");
+    expect((await run(resolveRoutine("u1", resumed.id, "completed"))).records).toHaveLength(2);
   });
 
   it("edits title, notes and item but keeps the schedule", async () => {

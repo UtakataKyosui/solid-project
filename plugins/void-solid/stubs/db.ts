@@ -17,6 +17,7 @@ export const and = unavailable;
 export const asc = unavailable;
 export const desc = unavailable;
 export const inArray = unavailable;
+export const isNull = unavailable;
 export const count = unavailable;
 export const max = unavailable;
 
