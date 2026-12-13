@@ -304,3 +304,45 @@ export const routineRecords = sqliteTable(
   },
   (t) => [uniqueIndex("routine_records_occurrence_idx").on(t.routineId, t.occurrenceDate)],
 );
+
+// ---------------------------------------------------------------------------
+// Suggestions (提案): changes an agent proposes and the person accepts
+// ---------------------------------------------------------------------------
+
+/**
+ * A change proposed by an agent (the in-app chat or a remote MCP client),
+ * waiting for the person. Nothing changes until it is accepted: accepting
+ * claims the row (`pending` → `accepted`) before it runs the change through
+ * the normal server functions, so two presses apply it once, and a change
+ * that fails puts the row back to `pending`. `payload` is the change's input
+ * as JSON; `target_id` is the existing row it acts on, if any; `result_id` is
+ * the row an accepted suggestion created or changed.
+ */
+export const suggestions = sqliteTable(
+  "suggestions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", {
+      enum: ["add_item", "restock", "discard", "add_outfit", "add_routine"],
+    }).notNull(),
+    targetId: text("target_id"),
+    payload: text("payload").notNull(), // JSON
+    reason: text("reason").notNull(),
+    // Who proposed it: "chat", or the OAuth client id of an MCP client.
+    source: text("source").notNull(),
+    sourceName: text("source_name"),
+    status: text("status", { enum: ["pending", "accepted", "dismissed"] })
+      .notNull()
+      .default("pending"),
+    resultId: text("result_id"),
+    createdAt: text("created_at").notNull(),
+    resolvedAt: text("resolved_at"),
+  },
+  (t) => [
+    index("suggestions_user_status_idx").on(t.userId, t.status, t.createdAt),
+    index("suggestions_user_source_idx").on(t.userId, t.source, t.createdAt),
+  ],
+);
