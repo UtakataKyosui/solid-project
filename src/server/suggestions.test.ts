@@ -18,7 +18,7 @@ import {
   listSuggestions,
 } from "./suggestions";
 import { listOutfits } from "./wardrobe";
-import { resetDb } from "./test-db";
+import { beforeNextStatement, resetDb } from "./test-db";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
@@ -67,6 +67,27 @@ describe("suggestions", () => {
 
     const again = await failure(acceptSuggestion("u1", proposed.id));
     expect(again._tag).toBe("SuggestionResolved");
+    expect(await run(listItems("u1"))).toHaveLength(1);
+  });
+
+  it("stays accepted when the change landed but the read after it failed", async () => {
+    const proposed = await run(
+      createSuggestion("u1", claude, {
+        kind: "add_item",
+        payload: { name: "洗剤", quantity: 2 },
+        reason: "在庫管理したい",
+      }),
+    );
+    // The insert commits; the read-back that follows it fails.
+    beforeNextStatement(/^insert into "items"/, () =>
+      beforeNextStatement(/from "items"/, () => {
+        throw new Error("network error");
+      }),
+    );
+
+    const accepted = await run(acceptSuggestion("u1", proposed.id));
+    expect(accepted).toMatchObject({ status: "accepted", resultId: proposed.id });
+    expect((await failure(acceptSuggestion("u1", proposed.id)))._tag).toBe("SuggestionResolved");
     expect(await run(listItems("u1"))).toHaveLength(1);
   });
 
@@ -153,6 +174,31 @@ describe("suggestions", () => {
 
     await run(dismissSuggestion("u1", proposed.id));
     expect((await run(getSuggestion("u1", proposed.id))).status).toBe("dismissed");
+  });
+
+  it("lists a page whose suggestions name more items than D1 binds at once", async () => {
+    const proposeRestocks = async (count: number) => {
+      for (let n = 0; n < count; n++) {
+        const item = await run(createItem("u1", { name: `item ${n}`, quantity: 0 }));
+        await run(
+          createSuggestion("u1", claude, {
+            kind: "restock",
+            targetId: item.id,
+            payload: { quantity: 1 },
+            reason: "切れている",
+          }),
+        );
+      }
+    };
+    await proposeRestocks(MAX_PENDING);
+    for (const suggestion of await run(listSuggestions("u1", { status: "pending" }))) {
+      await run(dismissSuggestion("u1", suggestion.id));
+    }
+    await proposeRestocks(MAX_PENDING);
+
+    const page = await run(listSuggestions("u1", { limit: 100 }));
+    expect(page).toHaveLength(100);
+    expect(page.every((suggestion) => suggestion.targetName?.startsWith("item "))).toBe(true);
   });
 
   it("refuses a malformed proposal", async () => {

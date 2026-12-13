@@ -11,16 +11,30 @@
 // still being pending), then applies the change, then records the row it
 // created or changed. Two presses therefore apply it once. If the change
 // fails (an item deleted meanwhile, input the form would also refuse) the row
-// goes back to `pending` and the error is returned.
+// goes back to `pending` and the error is returned — unless the change had in
+// fact landed (the write committed and only the read after it failed), in
+// which case it stays accepted. A row the suggestion creates takes the
+// suggestion's own id, so that check can find it and a retry can't add a
+// second copy.
 import "server-only";
-import { items, suggestions } from "@schema";
+import { items, outfits, routines, suggestions } from "@schema";
 import { DisposalReasonSchema } from "@utakatakyosui/huku";
 import { Effect, Schema } from "effect";
 import { and, count, db, desc, eq, inArray } from "void/db";
 import { createItem, disposeItem, requireItems, updateItem } from "./inventory";
 import { createRoutine } from "./routines";
 import { createOutfit } from "./wardrobe";
-import { DateOnly, InvalidInput, decode, firstOrNotFound, newId, query, timestamp } from "./query";
+import {
+  DateOnly,
+  ID_LIST_CHUNK,
+  InvalidInput,
+  chunk,
+  decode,
+  firstOrNotFound,
+  newId,
+  query,
+  timestamp,
+} from "./query";
 
 type Row = typeof suggestions.$inferSelect;
 export type SuggestionKind = Row["kind"];
@@ -120,16 +134,16 @@ const present = Effect.fnUntraced(function* (userId: string, rows: readonly Row[
       rows.flatMap((row) => (row.targetId && TARGETS_ITEM.has(row.kind) ? [row.targetId] : [])),
     ),
   ];
-  const named =
-    targetIds.length === 0
-      ? []
-      : yield* query(() =>
-          db
-            .select({ id: items.id, name: items.name })
-            .from(items)
-            .where(and(eq(items.userId, userId), inArray(items.id, targetIds))),
-        );
-  const names = new Map(named.map((item) => [item.id, item.name]));
+  // In chunks: a page can name up to 100 items, past D1's parameter cap.
+  const named = yield* Effect.forEach(chunk(targetIds, ID_LIST_CHUNK), (part) =>
+    query(() =>
+      db
+        .select({ id: items.id, name: items.name })
+        .from(items)
+        .where(and(eq(items.userId, userId), inArray(items.id, part))),
+    ),
+  );
+  const names = new Map(named.flat().map((item) => [item.id, item.name]));
   return rows.map((row): Suggestion => ({
     ...row,
     payload: parsePayload(row),
@@ -222,7 +236,7 @@ const apply = (userId: string, row: Row) => {
   const payload = parsePayload(row);
   switch (row.kind) {
     case "add_item":
-      return Effect.map(createItem(userId, payload), (item) => item.id);
+      return Effect.map(createItem(userId, payload, row.id), (item) => item.id);
     case "restock":
       return Effect.map(
         updateItem(userId, row.targetId ?? "", {
@@ -238,9 +252,71 @@ const apply = (userId: string, row: Row) => {
       );
     }
     case "add_outfit":
-      return Effect.map(createOutfit(userId, payload), (outfit) => outfit.id);
+      return Effect.map(createOutfit(userId, payload, row.id), (outfit) => outfit.id);
     case "add_routine":
-      return Effect.map(createRoutine(userId, payload), (routine) => routine.id);
+      return Effect.map(createRoutine(userId, payload, row.id), (routine) => routine.id);
+  }
+};
+
+/** The id `apply` records: the row it created (the suggestion's own id) or the item it changed. */
+const resultIdOf = (row: Row) => (TARGETS_ITEM.has(row.kind) ? (row.targetId ?? "") : row.id);
+
+/**
+ * Whether the suggestion's change is already in place, for when `apply`
+ * failed: the write may have committed before a later read failed.
+ */
+const alreadyApplied = (userId: string, row: Row) => {
+  const exists = (rows: readonly unknown[]) => rows.length > 0;
+  switch (row.kind) {
+    case "add_item":
+      return Effect.map(
+        query(() =>
+          db
+            .select({ id: items.id })
+            .from(items)
+            .where(and(eq(items.userId, userId), eq(items.id, row.id)))
+            .limit(1),
+        ),
+        exists,
+      );
+    case "add_outfit":
+      return Effect.map(
+        query(() =>
+          db
+            .select({ id: outfits.id })
+            .from(outfits)
+            .where(and(eq(outfits.userId, userId), eq(outfits.id, row.id)))
+            .limit(1),
+        ),
+        exists,
+      );
+    case "add_routine":
+      return Effect.map(
+        query(() =>
+          db
+            .select({ id: routines.id })
+            .from(routines)
+            .where(and(eq(routines.userId, userId), eq(routines.id, row.id)))
+            .limit(1),
+        ),
+        exists,
+      );
+    case "restock":
+    case "discard": {
+      const quantity = (parsePayload(row) as { quantity?: unknown } | null)?.quantity;
+      return Effect.map(
+        query(() =>
+          db
+            .select({ quantity: items.quantity, status: items.status })
+            .from(items)
+            .where(and(eq(items.userId, userId), eq(items.id, row.targetId ?? "")))
+            .limit(1),
+        ),
+        ([item]) =>
+          item !== undefined &&
+          (row.kind === "discard" ? item.status === "disposed" : item.quantity === quantity),
+      );
+    }
   }
 };
 
@@ -271,15 +347,26 @@ export const acceptSuggestion = Effect.fn("acceptSuggestion")(function* (
   );
   if (!claimed) return yield* claimMissed(userId, id);
 
+  const release = query(() =>
+    db
+      .update(suggestions)
+      .set({ status: "pending", resolvedAt: null })
+      .where(and(eq(suggestions.userId, userId), eq(suggestions.id, id))),
+  ).pipe(Effect.ignore);
   const resultId = yield* apply(userId, claimed).pipe(
-    Effect.onError(() =>
-      query(() =>
-        db
-          .update(suggestions)
-          .set({ status: "pending", resolvedAt: null })
-          .where(and(eq(suggestions.userId, userId), eq(suggestions.id, id))),
-      ).pipe(Effect.ignore),
+    Effect.catch((error) =>
+      alreadyApplied(userId, claimed).pipe(
+        // When even this check fails, release it: a retry can't duplicate a
+        // created row (its id is taken) and re-applies an edit to the same value.
+        Effect.orElseSucceed(() => false),
+        Effect.flatMap((applied) =>
+          applied
+            ? Effect.succeed(resultIdOf(claimed))
+            : Effect.andThen(release, Effect.fail(error)),
+        ),
+      ),
     ),
+    Effect.onInterrupt(() => release),
   );
   yield* query(() =>
     db

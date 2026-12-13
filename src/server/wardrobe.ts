@@ -78,12 +78,16 @@ export const getOutfit = Effect.fn("getOutfit")(function* (userId: string, id: s
   return { ...outfit, itemIds: links.map((link) => link.itemId) } satisfies OutfitDetail;
 });
 
-export const createOutfit = Effect.fn("createOutfit")(function* (userId: string, input: unknown) {
+/** `id` lets a caller fix the new outfit's id ahead of time (see suggestions.ts). */
+export const createOutfit = Effect.fn("createOutfit")(function* (
+  userId: string,
+  input: unknown,
+  id: string = newId(),
+) {
   const data = yield* decodeNewOutfit(input);
   const itemIds = [...new Set(data.itemIds ?? [])];
   yield* requireItems(userId, itemIds);
 
-  const id = newId();
   const writes: [Statement, ...Statement[]] = [
     db.insert(outfits).values({ id, userId, name: data.name, notes: data.notes ?? null }),
   ];

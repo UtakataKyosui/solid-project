@@ -51,7 +51,25 @@ interface ProxyQuery {
 /** D1 rejects a statement with more than 100 bound parameters; SQLite itself allows far more. */
 const D1_MAX_BOUND_PARAMETERS = 100;
 
+/** Hooks that run once, just before the next statement whose SQL they match. */
+const pending: { match: RegExp; run: () => void }[] = [];
+
+/**
+ * Runs `run` once, right before the next statement whose SQL matches `match`,
+ * so a test can make another writer land between a read and a write.
+ */
+export function beforeNextStatement(match: RegExp, run: () => void): void {
+  pending.push({ match, run });
+}
+
+/** Runs raw SQL against the test database, as another writer would. */
+export function execRaw(sql: string): void {
+  current.exec(sql);
+}
+
 function execute({ sql, params, method }: ProxyQuery): { rows: unknown[] } {
+  const hook = pending.findIndex((entry) => entry.match.test(sql));
+  if (hook !== -1) pending.splice(hook, 1)[0]!.run();
   if (params.length > D1_MAX_BOUND_PARAMETERS) {
     throw new Error(
       `too many SQL variables: ${params.length} bound parameters (D1 allows ${D1_MAX_BOUND_PARAMETERS})`,
@@ -71,6 +89,7 @@ function execute({ sql, params, method }: ProxyQuery): { rows: unknown[] } {
 
 /** A fresh, migrated database with users "u1" and "u2". */
 export function resetDb(): void {
+  pending.length = 0;
   current?.close();
   current = openDatabase();
 }
