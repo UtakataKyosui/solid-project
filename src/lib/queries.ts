@@ -15,6 +15,7 @@ import {
   getLocations,
   type ItemFilter,
 } from "./inventory";
+import { getDueRoutines, getRoutine, getRoutines, type RoutineFilter } from "./routines";
 import { getEvent, getEvents, type EventRange } from "./schedule";
 import { getCurrentUser, getUser, getUsers } from "./users";
 import { getOutfits, getWearStats } from "./wardrobe";
@@ -27,7 +28,7 @@ export const userQuery = (id: string) =>
 // Things, clothes and events. The first key segment is the domain a mutation
 // names in `reload({ revalidate })` (src/lib/inventory.ts and friends), so keep
 // them in step: "items", "locations", "categories", "outfits", "wear-stats",
-// "events".
+// "events", "routines".
 // An absent filter or range is `{}`, never `undefined`: server function
 // arguments are sent as JSON, and the client refuses a bare `undefined`.
 export const itemsQuery = (filter: ItemFilter = {}) =>
@@ -56,6 +57,15 @@ export const eventsQuery = (range: EventRange = {}) =>
 
 export const eventQuery = (id: string) =>
   queryOptions({ queryKey: ["events", "detail", id], queryFn: () => getEvent(id) });
+
+export const routinesQuery = (filter: RoutineFilter = {}) =>
+  queryOptions({ queryKey: ["routines", "list", filter], queryFn: () => getRoutines(filter) });
+
+export const routineQuery = (id: string) =>
+  queryOptions({ queryKey: ["routines", "detail", id], queryFn: () => getRoutine(id) });
+
+export const dueRoutinesQuery = () =>
+  queryOptions({ queryKey: ["routines", "due"], queryFn: () => getDueRoutines() });
 
 // The session read is component-owned: no route prefetches it, because it
 // is shell state every page shows rather than any page's data. That puts

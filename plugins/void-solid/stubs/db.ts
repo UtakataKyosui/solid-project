@@ -17,6 +17,7 @@ export const and = unavailable;
 export const asc = unavailable;
 export const desc = unavailable;
 export const inArray = unavailable;
+export const isNull = unavailable;
 export const count = unavailable;
 export const max = unavailable;
 
@@ -33,3 +34,5 @@ export const wearLogs = { id: "id" };
 export const events = { id: "id" };
 export const eventOutfits = { id: "id" };
 export const eventItems = { id: "id" };
+export const routines = { id: "id" };
+export const routineRecords = { id: "id" };

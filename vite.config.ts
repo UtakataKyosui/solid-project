@@ -142,6 +142,10 @@ export default defineConfig({
           name: "server",
           environment: "node",
           include: ["src/server/**/*.test.ts", "src/lib/**/*.test.ts"],
+          // kurashi (routines) needs Temporal. Node 24 ships it behind this
+          // flag; the Worker turns it on with the `temporal` compatibility
+          // flag in void.config.ts.
+          execArgv: ["--harmony-temporal"],
           // Inline the framework so the aliases below decide which build
           // loads (externalized modules resolve through node instead).
           server: { deps: { inline: [/@solidjs[+/]web/] } },
