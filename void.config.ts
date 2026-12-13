@@ -11,6 +11,8 @@ export default defineConfig({
   },
   worker: {
     compatibility_date: "2026-03-24",
-    compatibility_flags: ["nodejs_compat"],
+    // `temporal` gives the Worker `globalThis.Temporal`, which kurashi (the
+    // routine scheduler) needs; it is on by default from 2026-12-01.
+    compatibility_flags: ["nodejs_compat", "temporal"],
   },
 });

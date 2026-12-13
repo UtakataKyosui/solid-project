@@ -12,6 +12,7 @@ import {
   primaryKey,
   sqliteTable,
   text,
+  uniqueIndex,
   type AnySQLiteColumn,
 } from "void/schema-d1";
 
@@ -252,4 +253,54 @@ export const eventItems = sqliteTable(
     primaryKey({ columns: [t.eventId, t.itemId] }),
     index("event_items_item_idx").on(t.itemId),
   ],
+);
+
+// ---------------------------------------------------------------------------
+// Routines (定期タスク), scheduled by @utakatakyosui/kurashi
+// ---------------------------------------------------------------------------
+
+/**
+ * A recurring household task. `schedule` is kurashi's Schedule as JSON (start
+ * date, local time, IANA time zone, recurrence, optional end), validated by
+ * kurashi before it is written. `next_due_date` is the next unprocessed
+ * occurrence, a local `YYYY-MM-DD` in the schedule's zone, or null once the
+ * schedule has ended. Completing or skipping advances it with a conditional
+ * update on the previous value, so a double press records one occurrence.
+ */
+export const routines = sqliteTable(
+  "routines",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    schedule: text("schedule").notNull(), // JSON, kurashi's Schedule
+    status: text("status", { enum: ["active", "paused", "archived"] }).notNull(),
+    nextDueDate: text("next_due_date"), // YYYY-MM-DD in the schedule's zone
+    // The thing the task is about (a filter to replace, a plant to water).
+    itemId: text("item_id").references(() => items.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [index("routines_user_status_idx").on(t.userId, t.status, t.nextDueDate)],
+);
+
+/** One row per processed occurrence: done or skipped. */
+export const routineRecords = sqliteTable(
+  "routine_records",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    routineId: text("routine_id")
+      .notNull()
+      .references(() => routines.id, { onDelete: "cascade" }),
+    occurrenceDate: text("occurrence_date").notNull(), // YYYY-MM-DD
+    outcome: text("outcome", { enum: ["completed", "skipped"] }).notNull(),
+    recordedAt: text("recorded_at").notNull(), // UTC ISO-8601
+  },
+  (t) => [uniqueIndex("routine_records_occurrence_idx").on(t.routineId, t.occurrenceDate)],
 );

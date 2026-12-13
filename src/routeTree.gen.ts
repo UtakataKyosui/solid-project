@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OutfitsRouteImport } from './routes/outfits'
+import { Route as RoutinesRouteImport } from './routes/routines'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
@@ -38,6 +39,11 @@ const LoginRoute = LoginRouteImport.update({
 const OutfitsRoute = OutfitsRouteImport.update({
   id: '/outfits',
   path: '/outfits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoutinesRoute = RoutinesRouteImport.update({
+  id: '/routines',
+  path: '/routines',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsersRoute = UsersRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
   '/outfits': typeof OutfitsRoute
+  '/routines': typeof RoutinesRoute
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
   '/outfits': typeof OutfitsRoute
+  '/routines': typeof RoutinesRoute
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
   '/outfits': typeof OutfitsRoute
+  '/routines': typeof RoutinesRoute
   '/users': typeof UsersRouteWithChildren
   '/events/$id': typeof EventsIdRoute
   '/items/$id': typeof ItemsIdRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/login'
     | '/outfits'
+    | '/routines'
     | '/users'
     | '/events/$id'
     | '/items/$id'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/login'
     | '/outfits'
+    | '/routines'
     | '/users'
     | '/events/$id'
     | '/items/$id'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/login'
     | '/outfits'
+    | '/routines'
     | '/users'
     | '/events/$id'
     | '/items/$id'
@@ -152,6 +164,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   LoginRoute: typeof LoginRoute
   OutfitsRoute: typeof OutfitsRoute
+  RoutinesRoute: typeof RoutinesRoute
   UsersRoute: typeof UsersRouteWithChildren
   EventsIdRoute: typeof EventsIdRoute
   ItemsIdRoute: typeof ItemsIdRoute
@@ -187,6 +200,13 @@ declare module '@tanstack/solid-router' {
       path: '/outfits'
       fullPath: '/outfits'
       preLoaderRoute: typeof OutfitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/routines': {
+      id: '/routines'
+      path: '/routines'
+      fullPath: '/routines'
+      preLoaderRoute: typeof RoutinesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/users': {
@@ -249,6 +269,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   LoginRoute: LoginRoute,
   OutfitsRoute: OutfitsRoute,
+  RoutinesRoute: RoutinesRoute,
   UsersRoute: UsersRouteWithChildren,
   EventsIdRoute: EventsIdRoute,
   ItemsIdRoute: ItemsIdRoute,

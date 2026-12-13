@@ -17,6 +17,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         <Link to="/items">持ち物</Link>
         <Link to="/outfits">コーディネート</Link>
         <Link to="/events">予定</Link>
+        <Link to="/routines">定期タスク</Link>
         <Link to="/users">Users</Link>
         <AuthNav />
       </nav>
