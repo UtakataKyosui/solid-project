@@ -173,3 +173,5 @@ Desktop code signing (macOS notarization, Windows Authenticode) is not configure
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
 
 Entire checkpoint の動作確認用メモ。
+
+Entire trail の ci-pr 動作確認用メモ。
