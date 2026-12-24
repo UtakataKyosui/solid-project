@@ -1,0 +1,4 @@
+# try-entire-trail で何か小さな変更をコミットしてpushしてから
+entire trail ci-pr
+
+コレやって、このコマンドの結果をpbcopyして
