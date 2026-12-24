@@ -8,7 +8,7 @@ import NativeInfo from "../components/NativeInfo";
 import { currentUserQuery } from "../lib/queries";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Home - Solid App" }] }),
+  head: () => ({ meta: [{ title: "Home - いえまわり" }] }),
   component: Home,
 });
 

@@ -18,7 +18,7 @@ export const Route = createFileRoute("/outfits")({
     prefetch(context.queryClient, outfitsQuery());
     prefetch(context.queryClient, clothesQuery());
   },
-  head: () => ({ meta: [{ title: "コーディネート - Solid App" }] }),
+  head: () => ({ meta: [{ title: "コーディネート - いえまわり" }] }),
   component: OutfitsPage,
 });
 

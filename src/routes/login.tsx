@@ -19,7 +19,7 @@ export const Route = createFileRoute("/login")({
     ...(typeof search.redirect === "string" ? { redirect: safeRedirect(search.redirect) } : {}),
     ...(unpackOAuthQuery(search.oauth) ? { oauth: search.oauth as string } : {}),
   }),
-  head: () => ({ meta: [{ title: "サインイン - Solid App" }] }),
+  head: () => ({ meta: [{ title: "サインイン - いえまわり" }] }),
   component: Login,
 });
 

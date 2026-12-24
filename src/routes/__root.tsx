@@ -8,7 +8,7 @@ import type { RouterContext } from "../router";
 // `context` in every loader below. <HeadContent /> renders whatever the
 // matched routes declare in their `head` options (titles here).
 export const Route = createRootRouteWithContext<RouterContext>()({
-  head: () => ({ meta: [{ title: "Solid App" }] }),
+  head: () => ({ meta: [{ title: "いえまわり" }] }),
   component: () => (
     <>
       <HeadContent />

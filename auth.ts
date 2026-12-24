@@ -60,7 +60,7 @@ export default defineAuth(({ defaults, request }) => ({
       resourceSeedScope: "process",
     }),
     passkey({
-      rpName: "モノ・服・予定",
+      rpName: "いえまわり",
       // A discoverable credential is what lets sign-in skip the username.
       authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
       registration: {

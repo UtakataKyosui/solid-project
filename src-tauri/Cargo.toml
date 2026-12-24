@@ -1,5 +1,5 @@
 [package]
-name = "solid-project"
+name = "iemawari"
 version = "0.1.0"
 description = "Solid 2.0 app packaged with Tauri v2"
 authors = []
@@ -12,7 +12,7 @@ rust-version = "1.92"
 # The `_lib` suffix keeps the library name distinct from the binary's on
 # Windows (cargo issue #8519). `staticlib`/`cdylib` are what the iOS and
 # Android builds link; `rlib` is what the desktop binary (src/main.rs) uses.
-name = "solid_project_lib"
+name = "iemawari_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

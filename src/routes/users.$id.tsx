@@ -14,7 +14,7 @@ export const Route = createFileRoute("/users/$id")({
     prefetch(context.queryClient, userQuery(params.id));
   },
   head: ({ params }) => ({
-    meta: [{ title: `User ${params.id} - Solid App` }],
+    meta: [{ title: `User ${params.id} - いえまわり` }],
   }),
   component: UserPage,
 });

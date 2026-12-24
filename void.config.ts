@@ -2,7 +2,7 @@ import { defineConfig } from "void/config";
 
 export default defineConfig({
   cloudflare: {
-    name: "solid-project",
+    name: "iemawari",
     // Stated explicitly so a fresh CI checkout never has to infer them from the
     // live Worker (scripts/check-deploy-config.mjs enforces this).
     workers_dev: true,

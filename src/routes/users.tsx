@@ -9,7 +9,7 @@ import { prefetch, usersQuery } from "../lib/queries";
 // prefix.
 export const Route = createFileRoute("/users")({
   loader: ({ context }) => prefetch(context.queryClient, usersQuery()),
-  head: () => ({ meta: [{ title: "Users - Solid App" }] }),
+  head: () => ({ meta: [{ title: "Users - いえまわり" }] }),
   component: UsersLayout,
 });
 

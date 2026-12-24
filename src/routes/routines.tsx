@@ -28,7 +28,7 @@ export const Route = createFileRoute("/routines")({
     prefetch(context.queryClient, routinesQuery());
     prefetch(context.queryClient, dueRoutinesQuery());
   },
-  head: () => ({ meta: [{ title: "定期タスク - Solid App" }] }),
+  head: () => ({ meta: [{ title: "定期タスク - いえまわり" }] }),
   component: RoutinesPage,
 });
 

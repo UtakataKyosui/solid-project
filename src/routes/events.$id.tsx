@@ -19,7 +19,7 @@ export const Route = createFileRoute("/events/$id")({
     prefetch(context.queryClient, outfitsQuery());
     prefetch(context.queryClient, itemsQuery());
   },
-  head: () => ({ meta: [{ title: "予定 - Solid App" }] }),
+  head: () => ({ meta: [{ title: "予定 - いえまわり" }] }),
   component: EventPage,
 });
 

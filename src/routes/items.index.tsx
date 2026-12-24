@@ -33,7 +33,7 @@ export const Route = createFileRoute("/items/")({
     prefetch(context.queryClient, categoriesQuery());
     prefetch(context.queryClient, wearStatsQuery());
   },
-  head: () => ({ meta: [{ title: "持ち物 - Solid App" }] }),
+  head: () => ({ meta: [{ title: "持ち物 - いえまわり" }] }),
   component: ItemsPage,
 });
 
