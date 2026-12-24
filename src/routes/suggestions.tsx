@@ -16,7 +16,7 @@ export const Route = createFileRoute("/suggestions")({
     prefetch(context.queryClient, suggestionsQuery({ status: "pending" }));
     prefetch(context.queryClient, suggestionsQuery({ limit: 20 }));
   },
-  head: () => ({ meta: [{ title: "提案 - Solid App" }] }),
+  head: () => ({ meta: [{ title: "提案 - いえまわり" }] }),
   component: SuggestionsPage,
 });
 

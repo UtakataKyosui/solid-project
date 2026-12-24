@@ -2872,7 +2872,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "solid-project"
+name = "iemawari"
 version = "0.1.0"
 dependencies = [
  "log",

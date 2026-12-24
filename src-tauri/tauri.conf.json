@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Solid App",
-  "mainBinaryName": "solid-project",
+  "productName": "Iemawari",
+  "mainBinaryName": "iemawari",
   "version": "0.1.0",
-  "identifier": "com.utakatakyosui.solidproject",
+  "identifier": "com.utakatakyosui.iemawari",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:3000",
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Solid App",
+        "title": "いえまわり",
         "width": 1024,
         "height": 768,
         "minWidth": 360,

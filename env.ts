@@ -20,7 +20,7 @@ export default defineEnv({
   // first use when either is missing.
   CLOUDFLARE_ACCOUNT_ID: v.optional(v.string()),
   CLOUDFLARE_API_KEY: v.optional(v.string()),
-  VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "Solid App"),
+  VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "いえまわり"),
   // Absolute origin of the deployed server (e.g. https://app.example.com)
   // that a static build — the Tauri app — sends server-function calls to.
   // Empty means same origin (web deployments and `tauri dev`).

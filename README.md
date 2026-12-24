@@ -1,3 +1,7 @@
+# いえまわり (iemawari)
+
+持ち物・服・コーデ・予定・定期タスクをまとめて管理する暮らしのアプリです。Cloudflare Workers で動き、Agent が提案を送れるリモート MCP（`/mcp`）を組み込んでいます。
+
 ## Solid `fullstack-tanstack` template
 
 `fullstack` with the client half swapped out: [TanStack Router](https://tanstack.com/router) owns routing and [TanStack Query](https://tanstack.com/query) owns the data cache, while Solid's server functions, single-flight mutations, sessions, and API routes keep working unchanged. This is the agnosticism proof for the whole stack — the server half never asks who is routing.

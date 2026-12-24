@@ -71,7 +71,7 @@ const Instant = z
 export function buildMcpServer(principal: McpPrincipal): McpServer {
   const { userId } = principal;
   const server = new McpServer(
-    { name: "solid-project", version: "0.1.0" },
+    { name: "iemawari", version: "0.1.0" },
     {
       instructions:
         "Household inventory, wardrobe, events and recurring chores (routines) for one person. " +

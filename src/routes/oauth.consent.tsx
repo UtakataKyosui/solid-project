@@ -19,7 +19,7 @@ import { unpackOAuthQuery } from "../lib/oauth-query";
 export const Route = createFileRoute("/oauth/consent")({
   validateSearch: (search: Record<string, unknown>): { oauth?: string } =>
     unpackOAuthQuery(search.oauth) ? { oauth: search.oauth as string } : {},
-  head: () => ({ meta: [{ title: "接続の許可 - Solid App" }] }),
+  head: () => ({ meta: [{ title: "接続の許可 - いえまわり" }] }),
   component: ConsentPage,
 });
 
