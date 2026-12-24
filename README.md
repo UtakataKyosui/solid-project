@@ -171,3 +171,5 @@ Release configuration (Settings → Secrets and variables → Actions):
 Desktop code signing (macOS notarization, Windows Authenticode) is not configured yet; see [Tauri's distribution guides](https://v2.tauri.app/distribute/) to add it to the `tauri-action` step.
 
 ## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
+
+Entire checkpoint の動作確認用メモ。
