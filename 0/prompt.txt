@@ -1,0 +1,10 @@
+1. このリポジトリで、Claude Codeにファイルを1つ変えてもらう
+2. git commit でコミットし、紐づけるかを聞かれたら Y を選ぶ
+3. git log -1、entire checkpoint list、entire checkpoint explain <ID> を実行する
+
+この手順を実行して欲しいです。
+また、その際のログをpbcopyして欲しいです
+
+---
+
+続きをやって、commitして log と explain を実行して pbcopy して
